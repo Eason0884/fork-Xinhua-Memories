@@ -2,6 +2,7 @@ import { createHash,randomBytes } from 'node:crypto';
 import {storage,readVersionedJson,commitVersionedJson} from './storage.mjs';
 import {githubFlow} from './github.mjs';
 import sharp from 'sharp';
+import {activityPage,readAddress} from './activity.mjs';
 
 const sessionsPath='memory99/v1/studio/session-list.json';
 const host='xinhua-memories.vercel.app';
@@ -86,9 +87,24 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
     const items=pictures(await db.read()).map(brief).sort((a,b)=>b.stamp.localeCompare(a.stamp));
     return send({items});
    }
-   if(op==='photo'&&method==='GET'){
+   if(op==='activity'&&method==='POST'){
+    const {kind='',day='',query='',page=0}=body||{};
+    check(['','note','reply','wall','photos'].includes(kind)&&typeof day==='string'&&(!day||/^\d{4}-\d\d-\d\d$/.test(day)));
+    check(typeof query==='string'&&query.length<=100&&Number.isSafeInteger(page)&&page>=0&&page<3000);
+    return send(activityPage((await db.read()).notes,secret,now(),{kind,day,query,page}));
+   }
+   if(op==='address'&&method==='POST'){
+    check(Number.isSafeInteger(body?.id));
+    const note=(await db.read()).notes.find(n=>n.id===body.id);
+    const ip=readAddress(note,secret,now());
+    check(ip,404,'IP 未记录、已过期或投稿已撤回。');
+    return send({ip});
+   }
+   if((op==='photo'||op==='activityPhoto')&&method==='GET'){
     const id=Number(params.get('id'));
-    byId(await db.read(),id);
+    const data=await db.read();
+    if(op==='photo')byId(data,id);
+    else check(data.notes.some(n=>n.photos.some(p=>p.id===id)),404,'照片已撤回或暂时不可用。');
     const bytes=await db.photo(id);
     check(bytes,404,'照片已撤回或暂时不可用。');
     res.setHeader('Content-Type','image/jpeg');

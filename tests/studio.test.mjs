@@ -2,12 +2,13 @@ import {makeStudio} from '../server/studio-service.mjs';
 import {createHmac,randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {handle} from '../server/book-service.mjs';
+import {clearExpired,readAddress,activityPage} from '../server/activity.mjs';
 const host='xinhua-memories.vercel.app';
 const key=randomBytes(32);
 let time=Date.now();
 const db={
  notes:[{board:'photos',id:8,owner:'private-owner',photos:[{id:1,location:'操场',size:500}],stamp:'2026-12-21T00:00:00Z'},
- {board:'t1',id:22,photos:[{id:2,location:''}]}],rates:{},list:[],
+ {board:'t1',id:22,stamp:'2026-12-20T16:00:00Z',photos:[{id:2,location:'',size:120}]}],rates:{},list:[],
  async read(){return structuredClone({notes:this.notes,list:this.list,rates:this.rates})},
  async commit(value){Object.assign(this,value);return true},
  async photo(){return Buffer.from('example')}
@@ -35,6 +36,9 @@ const stateOf=url=>new URL(url).searchParams.get('state');
 const callback=state=>run('return&code=test_example&state='+state);
 async function login(){return callback(stateOf((await run('github')).url))}
 assert.equal((await run('list')).status,401);
+assert.equal((await run('activity',{})).status,401);
+assert.equal((await run('address',{id:8})).status,401);
+assert.equal((await run('activityPhoto&id=1')).status,401);
 assert.equal((await run('photo&id=1')).status,401);
 assert.equal((await run('login',{code:'wrong'})).status,401);
 assert.equal((await run('login',{code:'former-method'})).status,401);
@@ -65,11 +69,63 @@ assert.equal((await run('save',review)).status,200);
 assert.equal((await run('save',review)).status,409);
 assert.equal(db.notes[0].photos[0].location,'操场');
 assert.equal((await run('list')).output.items[0].memo,review.memo);
+assert.equal((await run('activity',{},cookie,'https://example.org')).status,403);
+assert.equal((await run('activity',{page:-1})).status,400);
+assert.equal((await run('activityPhoto&id=2')).status,200);
+assert.equal((await run('activityPhoto&id=1')).status,200);
+assert.equal((await run('address',{id:8})).status,404);
+const historic=(await run('activity',{day:'2026-12-21'})).output;
+assert.equal(historic.total,2);
+assert(historic.items.every(row=>!row.hasIP));
+assert(!/private-owner|private only|review/.test(JSON.stringify(historic)));
+
+const secret=key.toString('hex'), book=handle(db,'unit-test',secret);
+async function submit(path,method,body,address){
+ const req={method,body,url:'/api/book?path='+path,headers:{host,origin:'https://'+host,'content-type':'application/json',
+  cookie:'__Host-m99='+'a'.repeat(64),'x-vercel-forwarded-for':address,'x-forwarded-for':'192.0.2.2'}};
+ let result;
+ const res={setHeader(){},end(s){result=JSON.parse(s)}};
+ await book(req,res);
+ assert.equal(res.statusCode,method==='POST'?201:200);
+ return result;
+}
+const note={board:'c1',content:'example',auditNotice:true,ip:'192.0.2.3'};
+const first=await submit('notes','POST',note,'203.0.113.42');
+const second=await submit('notes','POST',{...note,parent:first.id,content:'response'},'2001:db8::a');
+const raw=db.notes.find(n=>n.id===first.id);
+assert(raw.address&&!JSON.stringify(db.notes).includes('203.0.113.42'));
+const feed=await submit('board/c1','GET');
+assert(!/address|hasIP|visitor|owner|203\.0\.113/.test(JSON.stringify(feed[0])));
+const result=(await run('activity',{kind:'reply',query:'RESPONSE'})).output;
+assert.equal(result.total,1);
+const row=result.items[0];
+assert.equal(row.quote,note.content);
+assert(row.hasIP);
+assert.equal((await run('activity',{query:row.visitor})).output.total,2);
+assert(!JSON.stringify(result).includes(raw.owner)&&!JSON.stringify(result).includes('2001:db8'));
+assert.equal((await run('address',first)).output.ip,'203.0.113.42');
+assert.equal((await run('address',second)).output.ip,'2001:db8::a');
+const expires=Date.parse(raw.stamp)+7*86400000;
+assert.equal(readAddress({...raw,id:second.id},secret,expires-1),null);
+assert.equal(readAddress(raw,secret,expires),null);
+assert.equal(activityPage([raw],secret,expires,{}).items[0].hasIP,false);
+const copy=structuredClone(raw);
+clearExpired([copy],expires);
+assert(!copy.address);
+for(const [auditNotice,ip] of [[false,'192.0.2.1'],[true,undefined],[true,'192.0.2.1, 192.0.2.2'],[true,'unknown']]){
+ const item=await submit('notes','POST',{...note,auditNotice},ip);
+ assert.equal((await run('address',item)).status,404);
+}
+await submit('notes/'+first.id,'DELETE');
+assert.equal((await run('address',second)).status,404);
+assert.equal((await run('activity',{kind:'reply'})).output.total,0);
 const saved=cookie;
 assert.equal((await run('logout',{})).status,200);
 assert.equal((await run('list',undefined,saved)).status,401);
+assert.equal((await run('activity',{},saved)).status,401);
 assert.equal((await login()).url,'/studio');
 db.notes.shift();
+assert.equal((await run('activityPhoto&id=1')).status,404);
 assert.equal((await run('save',review)).status,404);
 assert.equal((await run('photo&id=1')).status,404);
 time+=8*3600*1000;

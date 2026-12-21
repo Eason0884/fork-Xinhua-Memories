@@ -31,6 +31,7 @@ boards.food={name:'食堂最好吃的饭',hint:'从文档开头的食堂专题�
 const mode=document.documentElement.dataset.edition;
 const local=mode==='local';
 const published=!local&&mode!=='live';
+const auditNotice=mode==='live'?'<small class="auditNotice">为处理违规投稿，站主可按匿名浏览器编号查看投稿，并在提交后 7 天内查看加密保存的 IP。编号和 IP 均不公开，撤回后不再显示。</small>':'';
 const apiPath=path=>local?'/api/'+path:'/api/book?path='+encodeURIComponent(path);
 if(!published){
  const write=document.createElement('button');
@@ -428,6 +429,7 @@ function compose(parent,board,state={}){
  <textarea maxlength="2000" aria-label="${wall?'照片说明':'正文'}" placeholder="${reply?'想接着说些什么？':wall?'照片拍在哪里？有什么故事？（选填）':'从你还记得的那一刻写起……'}"></textarea>
  <div class="bar">${wall?'<small>说明将和照片一起展示</small>':`<button type="button" class="back" id="add">${icon('photo')}添加照片</button>`}<small id="counter"></small></div>
  ${wall?`<label class="check"><input type="checkbox" required>我有权公开分享这些照片，已征得出镜者同意，并确认在照片墙公开展示。</label><small>请避开正脸、姓名和联系方式。仅供校园复原的照片请去「建模投稿」。</small>`:local?'<small>内容仅对本机访客可见，请勿填写个人信息。</small>':'<small>文字和配图将匿名公开。请隐去真实姓名、正脸及联系方式，确认有权分享。保留浏览器数据才能撤回。</small>'}
+ ${auditNotice}
  <div class="error" role="alert"></div><div class="bar"><small>${wall?'匿名公开 · 最多 3 张':'最多 3 张配图'}</small><button type="submit" class="main">${reply?'匿名回复':wall?'发布到照片墙':'匿名发布'}</button></div></form>`);
  modal.scrollTop=0;
  const form=$('#editor'),field=form.querySelector('textarea'),items=state.items||[];
@@ -503,6 +505,7 @@ function photosPage(){
  <form id="photosForm"><button type="button" class="drop">${icon('photo')}选择或拖入照片<small>JPG、PNG、WebP · 每次最多 6 张，单张 25 MB 以内</small></button>${picker}
  <div id="uploads"></div><small class="progress" role="status"></small>
  <label class="check"><input type="checkbox" required>我有权提交这些照片，同意仅用于校园建模，不公开展示。</label>
+ ${auditNotice}
  <div class="bar"><small>请避开正脸、证件、联系方式和敏感区域。</small><button type="submit" class="main">匿名提交</button></div>
  <div class="error" role="alert"></div></form>
  <h3 class="mine">我的投稿</h3>
@@ -534,7 +537,7 @@ async function save(form,payload){
  button.disabled=true;
  try{
   const photos=local?payload.photos:await fitBatch(payload.photos);
-  const {id}=await api('notes','POST',{...payload,photos});
+  const {id}=await api('notes','POST',{...payload,photos,...(auditNotice?{auditNotice:true}:{})});
   if(payload.board==='photos')submissions=[];
   modal.close();
   if(route!==payload.board)location.hash=payload.board;

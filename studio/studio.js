@@ -4,13 +4,15 @@ const labels={new:'待审核',accepted:'已采纳',modeled:'已建模',skipped:'
 const fmt=(stamp,short=false)=>new Date(stamp).toLocaleString('zh-CN',{dateStyle:short?'short':'medium',...(short?{}:{timeStyle:'short'}),timeZone:'Asia/Shanghai'});
 const photoUrl=id=>`/api/studio?op=photo&id=${id}`;
 const params=new URLSearchParams(location.search);
-const signErrors={owner:'仅限 Foamfish01 账号，请切换 GitHub 账号后重试。',invalid:'授权已取消或已过期，请重试。',setup:'站主尚未完成 GitHub 登录配置。',service:'连接 GitHub 时出现问题，请稍后重试。',configured:'已配置完成，请使用 GitHub 登录。'};
+const signErrors={owner:'仅限 Foamfish01 账号，请切换 GitHub 账号后重试。',invalid:'授权已取消或已过期，请重试。',setup:'站主尚未完成 GitHub 登录配置。',service:'登录服务或云端存储暂时不可用，请稍后重试。',configured:'已配置完成，请使用 GitHub 登录。'};
 if(location.hash||location.search)history.replaceState(null,'','/studio');
 let items=[],visible=[],active=null,busy=false;
 for(const [value,name] of Object.entries(labels)){
  for(const id of ['filter','stage'])$(id).add(new Option(name,value));
 }
 function locked(reason){
+ switchPanel(false);
+ $('logFilters').reset();
  $('desk').hidden=$('logout').hidden=true;
  $('gate').hidden=$('login').hidden=false;
  $('message').textContent=reason;
@@ -88,7 +90,7 @@ function filter(keep=active?.id){
 }
 function setBusy(state){
  busy=state;
- for(const id of ['reload','find','filter','logout','place','memo','stage'])$(id).disabled=state;
+ for(const id of ['reload','find','filter','logout','place','memo','stage','modelsTab','activityTab'])$(id).disabled=state;
 
  if(state)$('save').disabled=$('reset').disabled=true;
 }
@@ -119,6 +121,7 @@ async function enter(){
 
 $('logout').onclick=async()=>{
  if(!mayLeave())return;
+ switchPanel(false);
  setBusy(true);
  try{await api('logout',{});locked('已退出登录。')}
  catch(e){alert('未能确认退出，请重新尝试。')}
@@ -174,6 +177,125 @@ $('export').onclick=()=>{
  const rows=visible.map(p=>({照片:`xinhua-${p.id}.jpg`,投稿时间:p.stamp,投稿原文:p.location,建模位置:p.place||p.location,状态:labels[p.stage],内部备注:p.memo}));
  downloadFile(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}),'新华建模照片位置-'+new Date().toISOString().slice(0,10)+'.json');
 };
+const kinds={note:'留言',reply:'回复',wall:'照片墙',photos:'建模投稿 · 私密'};
+const logTime=new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Shanghai'});
+let logVersion=0,logPage=0,filters={},hideIP=()=>{};
+function switchPanel(log){
+ hideIP();
+ logVersion++;
+ filters={};
+ $('events').replaceChildren();
+ $('logStatus').textContent='';
+ $('pager').hidden=true;
+ $('models').hidden=log;
+ $('activity').hidden=!log;
+ $('modelsTab').setAttribute('aria-pressed',String(!log));
+ $('activityTab').setAttribute('aria-pressed',String(log));
+ if(log)searchLog();
+}
+function element(tag,text,style){
+ const el=document.createElement(tag);
+ if(text)el.textContent=text;
+ if(style)el.className=style;
+ return el;
+}
+function addressControl(item){
+ if(!item.hasIP)return element('small','IP 未记录或已过期');
+ const button=element('button','查看 IP','address');
+ button.onclick=async()=>{
+  const showing=button.getAttribute('aria-expanded')==='true';
+  hideIP();
+  if(showing)return;
+  let timer;
+  const close=()=>{
+   clearTimeout(timer);
+   button.textContent='查看 IP';
+   button.setAttribute('aria-expanded','false');
+   hideIP=()=>{};
+  };
+  hideIP=close;
+  button.setAttribute('aria-expanded','true');
+  button.textContent='读取中…';
+  try{
+   const {ip}=await api('address',{id:item.id});
+   if(hideIP!==close)return;
+   button.textContent='IP '+ip+' · 收起';
+  }catch(e){
+   if(hideIP!==close)return;
+   button.textContent=e.message;
+  }
+  timer=setTimeout(close,15000);
+ };
+ return button;
+}
+function eventCard(item){
+ const card=element('article'),head=element('div','','row');
+ const board=item.board;
+ const section=board.startsWith('c')?'2026 届 '+board.slice(1)+' 班':board.startsWith('t')?'话题 '+board.slice(1):board==='food'?'食堂专题':'';
+ const visitor=element('button','匿名 '+item.visitor,'visitor');
+ visitor.title='查看这个浏览器的投稿';
+ visitor.onclick=()=>{$('logQuery').value=item.visitor;searchLog()};
+ head.append(element('strong',[kinds[item.type],section].filter(Boolean).join(' · ')),visitor,element('time',logTime.format(new Date(item.stamp))));
+ card.append(head);
+ if(item.quote)card.append(element('blockquote',item.quote));
+ if(item.content)card.append(element('p',item.content));
+ if(item.photos.length){
+  const details=element('details');
+  details.append(element('summary','查看 '+item.photos.length+' 张照片'));
+  const gallery=element('div','','gallery');
+  for(const [index,p] of item.photos.entries()){
+   const url='/api/studio?op=activityPhoto&id='+p.id;
+   const view=element('button'),img=element('img');
+   img.loading='lazy';
+   img.alt='查看照片 '+(index+1);
+   img.dataset.src=url+'&thumb=1';
+   img.onerror=()=>{img.alt='图片不可用，请刷新'};
+   view.append(img);
+   if(p.location)view.append(element('small',p.location));
+   view.onclick=()=>{$('full').src=url;$('large').showModal()};
+   gallery.append(view);
+  }
+  details.ontoggle=()=>{
+   if(details.open)for(const img of gallery.querySelectorAll('img:not([src])'))img.src=img.dataset.src;
+  };
+  details.append(gallery);
+  card.append(details);
+ }
+ card.append(addressControl(item));
+ return card;
+}
+async function loadLog(page){
+ const version=++logVersion;
+ hideIP();
+ $('events').replaceChildren();
+ $('pager').hidden=true;
+ $('logStatus').textContent='正在读取…';
+ try{
+  const {items,total,pages}=await api('activity',{...filters,page});
+  if(version!==logVersion)return;
+  if(page&&page>=pages)return loadLog(Math.max(0,pages-1));
+  logPage=page;
+  $('logStatus').textContent=total?'共 '+total+' 条投稿':'没有符合条件的投稿';
+  $('events').replaceChildren(...items.map(eventCard));
+  $('page').textContent=(page+1)+' / '+pages;
+  $('prevPage').disabled=page===0;
+  $('nextPage').disabled=page+1>=pages;
+  $('pager').hidden=pages<=1;
+ }catch(e){if(version===logVersion)$('logStatus').textContent=e.message}
+}
+function searchLog(){
+ filters={query:$('logQuery').value,kind:$('logKind').value,day:$('logDay').value};
+ loadLog(0);
+}
+$('modelsTab').onclick=()=>switchPanel(false);
+$('activityTab').onclick=()=>switchPanel(true);
+$('logFilters').onsubmit=e=>{e.preventDefault();searchLog()};
+$('logFilters').onreset=()=>setTimeout(()=>{if(!$('activity').hidden)searchLog()},0);
+$('refreshLog').onclick=searchLog;
+$('prevPage').onclick=()=>loadLog(logPage-1);
+$('nextPage').onclick=()=>loadLog(logPage+1);
+$('large').onclose=()=>$('full').removeAttribute('src');
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hideIP()});
 window.onbeforeunload=e=>{if(dirty()){e.preventDefault();e.returnValue=''}};
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 enter();

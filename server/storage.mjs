@@ -1,4 +1,5 @@
 import { get, put, del, BlobPreconditionFailedError } from '@vercel/blob';
+import {clearExpired} from './activity.mjs';
 const path='memory99/v1/book.json';
 const privateRead={access:'private',useCache:false};
 const privateWrite={access:'private',addRandomSuffix:false,allowOverwrite:false};
@@ -35,6 +36,7 @@ export const storage={
   return {...data,etag};
  },
  async commit({notes,rates,etag}){
+  clearExpired(notes);
   return commitVersionedJson(path,{notes,rates},etag);
  },
  async photo(id){

@@ -75,4 +75,32 @@ main{padding-top:18px}header>a{font-size:16px;gap:5px}header img{width:26px}.row
 #photo{height:32vh}#empty{min-height:260px}#gate{margin-top:11vh}#login{padding:19px}
 button,.btn{padding:8px 12px}input,textarea,select{font-size:16px}.home{font-size:13px}
 }
+nav{display:flex;width:fit-content;margin-top:28px;padding:4px;border:1px solid var(--line);border-radius:36px;background:#07172d59}
+nav button{border:none;background:transparent;padding-inline:22px}
+nav button[aria-pressed=true]{background:#eff8ff;color:#102d4b}
+#desk .heading{margin-top:24px}
+#activity .help{margin-top:6px}
+#logFilters{display:grid;grid-template-columns:minmax(0,1fr) 138px 180px auto auto;gap:10px}
+#logFilters>*{min-width:0}
+.logMeta{justify-content:space-between;margin:18px 0 12px;color:var(--quiet);font-size:14px}
+#events{display:grid;gap:12px}
+#events article{background:linear-gradient(115deg,#d0efff10,transparent),#091f398c;border:1px solid var(--line);border-radius:20px;padding:18px 24px;overflow-wrap:anywhere;min-width:0}
+#events strong{color:#c0f2e7;font-weight:600}
+#events time{margin-left:auto;color:var(--quiet);font-size:14px;font-variant-numeric:tabular-nums}
+#events p{white-space:pre-wrap;font-size:16px;line-height:1.8;margin:10px 0}
+#events blockquote{border-left:2px solid #a3e8e5a1;color:var(--quiet);padding-left:12px;margin:12px 0}
+#events .visitor,#events .address{min-height:34px;font-size:13px;padding:5px 12px;font-variant-numeric:tabular-nums}
+#events summary{cursor:pointer;width:fit-content;color:#c0f2e7;padding:8px 0;margin:4px 0}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px;margin:14px 0}
+.gallery button{padding:0;overflow:hidden;border-radius:14px;flex-direction:column;justify-content:start;cursor:zoom-in}
+.gallery img{width:100%;aspect-ratio:17/14;object-fit:cover}
+.gallery small{padding:0 8px 10px;text-align:left;width:100%}
+#pager{justify-content:center;margin:20px 0}
+@media(max-width:800px){
+ #logFilters{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:8px}
+ #logQuery{grid-column:1/-1}
+ #events article{padding:15px}
+ #events time{margin-left:0;width:100%}
+ .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

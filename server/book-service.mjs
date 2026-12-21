@@ -1,6 +1,7 @@
 import {randomBytes,createHash,createHmac} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import sharp from 'sharp';
+import {attachAddress} from './activity.mjs';
 
 const original=JSON.parse(readFileSync('archive.json','utf8'));
 const key=()=>randomBytes(6).readUIntBE(0,6)+1;
@@ -77,9 +78,10 @@ function approve(data,n,bucket){
  const used=data.notes.concat(n).reduce((sum,r)=>sum+r.photos.reduce((a,p)=>a+p.size,0),0);
  requireValue(used<650_000_000&&data.notes.length<3000&&Buffer.byteLength(JSON.stringify(data.notes))<2_500_000,'存储空间已满，请联系维护者。',507);
 }
-async function create(db,input,{owner,bucket}){
+async function create(db,input,{owner,bucket},address,studioKey){
  const {board,parent,content,files,priv}=validate(input);
  const note={id:key(),owner,board,parent,content,stamp:new Date().toISOString(),photos:[]};
+ if(input.auditNotice===true)attachAddress(note,address,studioKey);
  const pictures=[];
  let data=await db.read();
  approve(structuredClone(data),note,bucket);
@@ -122,7 +124,7 @@ async function remove(db,id,owner){
  }
  throw new RequestError(409,'这次撤回未完成，请稍后重试。');
 }
-export function handle(db,secret){
+export function handle(db,secret,studioKey){
  return async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
@@ -139,7 +141,7 @@ export function handle(db,secret){
    if(method==='POST'&&path==='notes'){
     requireValue(headers['content-type']?.split(';')[0]==='application/json');
     requireValue(Number(headers['content-length']||0)<4200000,'请分批提交照片。',413);
-    return send(await create(db,req.body,user),201);
+    return send(await create(db,req.body,user,headers['x-vercel-forwarded-for'],studioKey),201);
    }
    if(method==='DELETE'&&/^notes\/[1-9]\d{0,14}$/.test(path))return send(await remove(db,Number(path.slice(6)),user.owner));
    requireValue(method==='GET','请求无效。',405);

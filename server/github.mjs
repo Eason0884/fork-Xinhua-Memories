@@ -65,14 +65,16 @@ export function githubFlow(secret,{config=store,request=github,clock=Date.now}={
   const params=new URL(req.url,base).searchParams;
   const op=params.get('op');
   if(req.method!=='GET'||!(['github','manifest','configured'].includes(op)||params.has('code')||params.has('error')))return false;
+  let stage='storage';
   try{
    const cipher=await config.read();
+   stage='service';
    if(op==='configured'){send({ready:!!cipher});return true}
    if(op==='manifest'){
     guard(!cipher,'configured');
     const {state}=start(res,'setup');
     send({action:'https://github.com/settings/apps/new?state='+state,manifest:{
-     name:'Project99 Studio Foamfish01',url:base+'/',redirect_url:callback,callback_urls:[callback],
+     name:'Project99 Studio '+randomBytes(4).toString('hex'),url:base+'/',redirect_url:callback,callback_urls:[callback],
      hook_attributes:{url:base+'/api/studio?op=disabled',active:false},public:false,
      description:'Sign in to the private Xinhua Memories photo studio as Foamfish01.',
      default_permissions:{},default_events:[],request_oauth_on_install:false
@@ -88,10 +90,12 @@ export function githubFlow(secret,{config=store,request=github,clock=Date.now}={
    guard(clock()>=+stamp-5000&&clock()-Number(stamp)<600000&&timingSafeEqual(Buffer.from(signature),Buffer.from(mac(secret,'flow:'+type+':'+stamp+':'+nonce))));
    if(type==='setup'){
     guard(!cipher,'configured');
+    stage='registration';
     const info=await request('https://api.github.com/app-manifests/'+encodeURIComponent(code)+'/conversions',{method:'POST'});
     guard(info.owner?.id===owner,'owner');
     guard(info.client_id&&info.client_secret&&Object.keys(info.permissions||{}).every(k=>k==='metadata'&&info.permissions[k]==='read'),'service');
     const app={id:info.client_id,secret:info.client_secret};
+    stage='saveConfig';
     await config.create(encrypt(app,key));
     authorize(res,app);return true;
    }
@@ -103,12 +107,15 @@ export function githubFlow(secret,{config=store,request=github,clock=Date.now}={
    guard(token.access_token,'service');
    const user=await request('https://api.github.com/user',{headers:{Authorization:'Bearer '+token.access_token}});
    guard(user.id===owner,'owner');
+   stage='session';
    const session=await onLogin(state);
    res.setHeader('Set-Cookie',[cookie('',0),session]);
    bounce(res,'/studio');
   }catch(error){
-   const reason=error.publicCode||'service';
-   if(op==='manifest'){send({error:reason==='configured'?'已完成配置，请刷新登录。':'暂时无法连接 GitHub，请重试。'},400);return true}
+   const reason=error.publicCode||stage;
+   if(op==='configured'||op==='manifest'){
+    send({error:reason==='configured'?'已完成配置，请刷新登录。':'暂时无法读取登录配置，请稍后刷新。'},reason==='configured'?409:503);return true;
+   }
    res.setHeader('Set-Cookie',cookie('',0));bounce(res,'/studio?signin='+reason);
   }
   return true;

@@ -2,10 +2,22 @@ import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import sharp from 'sharp';
 import {handle} from '../server/book-service.mjs';
-import {connectCloud} from '../server/unicloud.mjs';
+import {connectCloud,tryAddresses} from '../server/unicloud.mjs';
 import gateway from '../server/cloud-gateway.cjs';
 
 const bytes=()=>randomBytes(32).toString('hex');
+const network=[{address:'192.0.2.1'},{address:'192.0.2.2'}];
+for(const [beforeSend,read,canRetry] of [[true,false,true],[false,false,false],[false,true,true]]){
+ const attempts=[];
+ const operation=tryAddresses(network,read,new AbortController().signal,async address=>{
+  attempts.push(address);
+  if(attempts.length===1)throw Object.assign(Error('test'),{code:'ETIMEDOUT',beforeSend});
+  return 'ok';
+ });
+ if(canRetry)assert.equal(await operation,'ok');
+ else await assert.rejects(operation);
+ assert.deepEqual(attempts,network.slice(0,canRetry?2:1).map(n=>n.address));
+}
 const secret=bytes(),master=bytes();
 const endpoint='https://test.dev-hz.cloudbasefunction.cn/p99-'+bytes().slice(0,30);
 const files=new Map(),rows=new Map();

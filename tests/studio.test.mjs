@@ -35,6 +35,13 @@ async function run(op,body,access=cookie,origin='https://'+host){
 const stateOf=url=>new URL(url).searchParams.get('state');
 const callback=state=>run('return&code=test_example&state='+state);
 async function login(){return callback(stateOf((await run('github')).url))}
+const readConfig=githubOptions.config.read;
+githubOptions.config.read=async()=>{throw Error('temporary')};
+assert.equal((await run('github')).url,'/studio?signin=storage');
+assert.equal((await run('configured')).status,503);
+assert.equal((await run('manifest')).status,503);
+githubOptions.config.read=readConfig;
+assert.equal((await run('configured')).output.ready,false);
 assert.equal((await run('list')).status,401);
 assert.equal((await run('activity',{})).status,401);
 assert.equal((await run('address',{id:8})).status,401);
@@ -43,6 +50,7 @@ assert.equal((await run('photo&id=1')).status,401);
 assert.equal((await run('login',{code:'wrong'})).status,401);
 assert.equal((await run('login',{code:'former-method'})).status,401);
 const setup=(await run('manifest')).output;
+assert.notEqual(setup.manifest.name,(await run('manifest')).output.manifest.name);
 assert.equal(setup.manifest.redirect_url,'https://xinhua-rev.cn/api/studio');
 assert.deepEqual(setup.manifest.callback_urls,[setup.manifest.redirect_url]);
 assert.equal(setup.manifest.public,false);

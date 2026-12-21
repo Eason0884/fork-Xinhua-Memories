@@ -4,7 +4,17 @@ const labels={new:'待审核',accepted:'已采纳',modeled:'已建模',skipped:'
 const fmt=(stamp,short=false)=>new Date(stamp).toLocaleString('zh-CN',{dateStyle:short?'short':'medium',...(short?{}:{timeStyle:'short'}),timeZone:'Asia/Shanghai'});
 const photoUrl=id=>`/api/studio?op=photo&id=${id}`;
 const params=new URLSearchParams(location.search);
-const signErrors={owner:'仅限 Foamfish01 账号，请切换 GitHub 账号后重试。',invalid:'授权已取消或已过期，请重试。',setup:'站主尚未完成 GitHub 登录配置。',service:'登录服务或云端存储暂时不可用，请稍后重试。',configured:'已配置完成，请使用 GitHub 登录。'};
+const signErrors={
+ owner:'仅限 Foamfish01 账号，请切换 GitHub 账号后重试。',
+ invalid:'授权已取消或已过期，请重试。',
+ setup:'站主尚未完成 GitHub 登录配置。',
+ service:'GitHub 授权未完成，请重新登录。',
+ storage:'暂时无法读取登录配置，请稍后重新登录。',
+ registration:'未能换取 GitHub 应用配置，请重新开始设置。',
+ saveConfig:'未能确认配置已保存，请先尝试登录。',
+ session:'已通过 GitHub 验证，登录会话未能保存，请重新登录。',
+ configured:'已配置完成，请使用 GitHub 登录。'
+};
 if(location.hash||location.search)history.replaceState(null,'','/studio');
 let items=[],visible=[],active=null,busy=false;
 for(const [value,name] of Object.entries(labels)){
@@ -104,7 +114,7 @@ async function enter(){
  }catch(e){
   if($('desk').hidden){
    locked(signErrors[params.get('signin')]||e.message);
-   if(params.has('setup')||params.get('signin')==='setup'){
+   if(params.has('setup')||['setup','registration'].includes(params.get('signin'))){
     try{
      const result=await api('manifest');
      $('manifest').value=JSON.stringify(result.manifest);

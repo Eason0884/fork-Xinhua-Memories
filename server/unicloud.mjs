@@ -3,13 +3,31 @@ import {gzipSync,gunzipSync} from 'node:zlib';
 import {clearExpired} from './activity.mjs';
 import sharp from 'sharp';
 import {request as httpsRequest,Agent} from 'node:https';
+import {lookup} from 'node:dns/promises';
 
 const agent=new Agent({keepAlive:true,maxSockets:20,maxFreeSockets:4});
 // Use direct HTTPS and normal certificate verification. Never follow a redirect
 // carrying the signed request. Only report transport categories in diagnostics.
-function transport(url,options){
+async function transport(url,options){
+ const host=new URL(url).hostname;
+ const addresses=await lookup(host,{family:4,all:true});
+ return tryAddresses(addresses,options.retryRead,options.signal,address=>send(url,options,address));
+}
+export async function tryAddresses(addresses,retryRead,signal,attempt){
+ // Rotate through the provider's DNS answers, keeping TLS bound to the original hostname.
+ for(let i=0;i<3;i++){
+  signal.throwIfAborted();
+  try{return await attempt(addresses[i%addresses.length].address)}
+  catch(error){
+   if(i===2||(!error.beforeSend&&!retryRead)||!['ETIMEDOUT','ECONNRESET','ECONNREFUSED','ENETUNREACH','EHOSTUNREACH'].includes(error.code))throw error;
+  }
+ }
+}
+function send(url,options,address){
  return new Promise((resolve,reject)=>{
-  const req=httpsRequest(url,{agent,family:4,method:options.method||'GET',headers:options.headers,signal:options.signal},res=>{
+  let sent=false;
+  const req=httpsRequest(url,{agent,family:4,lookup:(_host,_opts,cb)=>cb(null,address,4),method:options.method||'GET',headers:options.headers,signal:options.signal},res=>{
+   clearTimeout(timer);
    const parts=[];
    let size=0;
    res.on('error',reject);
@@ -25,9 +43,22 @@ function transport(url,options){
   });
   req.on('error',err=>{
    const type=['ENOTFOUND','EAI_AGAIN','ABORT_ERR','ETIMEDOUT','ECONNRESET','ECONNREFUSED','EHOSTUNREACH','ENETUNREACH','CERT_HAS_EXPIRED'].includes(err.code)?err.code:'OTHER';
-   reject(Object.assign(Error('Cloud transport failed'),{code:type}));
+   reject(Object.assign(Error('Cloud transport failed'),{code:type,beforeSend:!sent}));
   });
-  req.end(options.body);
+  const expire=()=>req.destroy(Object.assign(Error('Cloud connection timeout'),{code:'ETIMEDOUT'}));
+  let timer=setTimeout(expire,2100);
+  req.once('close',()=>clearTimeout(timer));
+  req.once('socket',socket=>{
+   const transmit=()=>{
+    if(req.destroyed)return;
+    clearTimeout(timer);
+    if(options.retryRead)timer=setTimeout(expire,4000);
+    sent=true;
+    req.end(options.body);
+   };
+   if(socket.connecting||socket.secureConnecting)socket.once('secureConnect',transmit);
+   else transmit();
+  });
  });
 }
 
@@ -56,7 +87,7 @@ export function connectCloud(config,master,request=transport){
   const payload=JSON.stringify({op,key,...params,time:Date.now()});
   const mac=createHmac('sha256',secret).update(payload).digest('hex');
   const res=await request(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({payload,mac}),
-   signal:AbortSignal.timeout(7500),redirect:'error',cache:'no-store'});
+   signal:AbortSignal.timeout(12000),retryRead:op==='read'||op==='url',redirect:'error',cache:'no-store'});
   need(res.ok);
   const value=await res.json();
   need(value&&typeof value==='object'&&!value.error);

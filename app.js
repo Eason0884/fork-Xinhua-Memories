@@ -63,9 +63,9 @@ function draft(parent){
  $('#erase').onclick=()=>{box.value='';if(store()){modal.close();alertUser('已删除本机草稿')}};
 }
 function photoGuide(){
- book.innerHTML=`<h2>校园照片投稿</h2><p class="sub">当前是回忆录阅读版，暂未开放照片上传。</p>
- <div class="empty">${icon('photo')}<p>想帮忙复原校园？先把照片留在相册里，记下拍摄地点和朝向。</p>
- <a href="#t13" class="main">读读「相册中的校园一隅」</a></div>`;
+ book.innerHTML=`<h2>校园照片投稿</h2><p class="sub">照片在互动版单独提交，仅供校园建模使用。</p>
+ <div class="empty">${icon('photo')}<p>请为每张照片注明位置，避开人脸、证件和联系方式。</p>
+ <a href="https://xinhua-memories.vercel.app/#photos" class="main">去互动版投稿</a></div>`;
 }
 const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 const safe = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -160,6 +160,7 @@ async function render(reset=true){
  const current=++generation;
  const next=location.hash.slice(1);
  route=Object.hasOwn(boards,next)||['topics','classes','photos'].includes(next)?next:'home';
+ if(published&&$('#openLive'))$('#openLive').href='https://xinhua-memories.vercel.app/#'+route;
  if(modal.open)modal.close();
  const index=route==='home';
  focusMode(false);

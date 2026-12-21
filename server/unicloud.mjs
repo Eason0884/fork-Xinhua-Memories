@@ -2,12 +2,40 @@ import {createHmac,createCipheriv,createDecipheriv,randomBytes} from 'node:crypt
 import {gzipSync,gunzipSync} from 'node:zlib';
 import {clearExpired} from './activity.mjs';
 import sharp from 'sharp';
+import {request as httpsRequest,Agent} from 'node:https';
+
+const agent=new Agent({keepAlive:true,maxSockets:20,maxFreeSockets:4});
+// Use direct HTTPS and normal certificate verification. Never follow a redirect
+// carrying the signed request. Only report transport categories in diagnostics.
+function transport(url,options){
+ return new Promise((resolve,reject)=>{
+  const req=httpsRequest(url,{agent,family:4,method:options.method||'GET',headers:options.headers,signal:options.signal},res=>{
+   const parts=[];
+   let size=0;
+   res.on('error',reject);
+   res.on('data',chunk=>{
+    size+=chunk.length;
+    if(size>8000000)res.destroy(Error('Cloud response too large'));
+    else parts.push(chunk);
+   });
+   res.on('end',()=>{
+    const raw=Buffer.concat(parts);
+    resolve({ok:res.statusCode===200,json:()=>JSON.parse(raw.toString()),arrayBuffer:()=>raw});
+   });
+  });
+  req.on('error',err=>{
+   const type=['ENOTFOUND','EAI_AGAIN','ABORT_ERR','ETIMEDOUT','ECONNRESET','ECONNREFUSED','EHOSTUNREACH','ENETUNREACH','CERT_HAS_EXPIRED'].includes(err.code)?err.code:'OTHER';
+   reject(Object.assign(Error('Cloud transport failed'),{code:type}));
+  });
+  req.end(options.body);
+ });
+}
 
 const revision=()=>randomBytes(16).toString('hex');
 function need(value){
  if(!value)throw Error('Cloud storage operation failed');
 }
-export function connectCloud(config,master,request=fetch){
+export function connectCloud(config,master,request=transport){
  const [endpoint,secret]=config.trim().split('|');
  need(/^https:\/\/[a-z0-9-]+\.dev-hz\.cloudbasefunction\.cn\/p99-[0-9a-f]{30}$/i.test(endpoint));
  need(/^[a-f0-9]{64}$/.test(secret)&&/^[a-f0-9]{64}$/i.test(master?.trim()));
@@ -28,7 +56,7 @@ export function connectCloud(config,master,request=fetch){
   const payload=JSON.stringify({op,key,...params,time:Date.now()});
   const mac=createHmac('sha256',secret).update(payload).digest('hex');
   const res=await request(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({payload,mac}),
-   signal:AbortSignal.timeout(18000),redirect:'error',cache:'no-store'});
+   signal:AbortSignal.timeout(7500),redirect:'error',cache:'no-store'});
   need(res.ok);
   const value=await res.json();
   need(value&&typeof value==='object'&&!value.error);

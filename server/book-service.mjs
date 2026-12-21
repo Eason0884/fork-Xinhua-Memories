@@ -100,7 +100,7 @@ async function create(db,input,{owner,bucket}){
    if(await db.commit(data))return {id:note.id};
    uncertain=false;
   }
-  throw new RequestError(409,'刚好有其他同学在提交，请重试。');
+  throw new RequestError(409,'这次提交未保存，输入内容仍在。请稍后重新提交。');
  }catch(error){
   // An interrupted response may have committed; never remove its photos blindly.
   if(!uncertain&&uploaded.length)await db.discard(uploaded);
@@ -120,7 +120,7 @@ async function remove(db,id,owner){
    return {ok:true};
   }
  }
- throw new RequestError(409,'有新的留言，请重试。');
+ throw new RequestError(409,'这次撤回未完成，请稍后重试。');
 }
 export function handle(db,secret){
  return async(req,res)=>{

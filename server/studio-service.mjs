@@ -1,6 +1,5 @@
 import { createHash,randomBytes } from 'node:crypto';
-import {get,put,BlobPreconditionFailedError} from '@vercel/blob';
-import {storage} from './storage.mjs';
+import {storage,readVersionedJson,commitVersionedJson} from './storage.mjs';
 import {githubFlow} from './github.mjs';
 import sharp from 'sharp';
 
@@ -12,19 +11,11 @@ const hash=value=>createHash('sha256').update(value).digest('hex');
 const stages=['new','accepted','modeled','skipped'];
 const sessions={
  async read(){
-  const obj=await get(sessionsPath,{access:'private',useCache:false});
-  if(!obj)return {list:[]};
-  if(obj.statusCode!==200||!obj.blob.etag)throw Error('Session store unavailable');
-  return {list:await new Response(obj.stream).json(),etag:obj.blob.etag};
+  const obj=await readVersionedJson(sessionsPath);
+  return obj?{list:obj.data,etag:obj.etag}:{list:[]};
  },
  async commit({list,etag}){
-  try{
-   await put(sessionsPath,JSON.stringify(list),{access:'private',contentType:'application/json',allowOverwrite:!!etag,addRandomSuffix:false,...(etag?{ifMatch:etag}:{})});
-   return true;
-  }catch(e){
-   if(e instanceof BlobPreconditionFailedError||(!etag&&/already exists/i.test(e.message)))return false;
-   throw e;
-  }
+  return commitVersionedJson(sessionsPath,list,etag);
  }
 };
 class StudioError extends Error{

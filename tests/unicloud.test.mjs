@@ -75,7 +75,7 @@ assert.equal((await db.read()).notes.length,2);
 assert(!JSON.stringify([...rows.values()]).includes(message));
 await assert.rejects(connectCloud(config,bytes(),mock).db.read());
 const first=await db.read(),second=await db.read();
-assert(await db.commit(first));assert(!await db.commit(second));
+first.plan={expiry:'2027-02-28'};assert(await db.commit(first));assert(!await db.commit(second));
 const jpeg=await sharp({create:{width:900,height:540,channels:3,background:'green'}}).jpeg().toBuffer();
 const picture={location:'fixture',data:'data:image/jpeg;base64,'+jpeg.toString('base64')};
 for(const board of ['photos','wall']){
@@ -83,6 +83,9 @@ for(const board of ['photos','wall']){
  assert.equal(status,201);
  const id=(await a('board/'+board))[1][0].photos[0].id;
  assert.equal(files.size,2);
+ const record=await db.read();
+ assert.equal(record.plan.expiry,first.plan.expiry);
+ assert.equal(record.notes.at(-1).photos[0].storedBytes,[...files.values()].reduce((total,file)=>total+file.length,0));
  for(const file of files.values())assert(!file.includes(jpeg.subarray(0,12)));
  assert.equal((await b('photo/'+id+'&thumb=1'))[0],board==='photos'?404:200);
  assert.equal((await sharp((await a('photo/'+id+'&thumb=1'))[1]).metadata()).width,520);

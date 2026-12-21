@@ -1,6 +1,7 @@
 import { createHash,randomBytes } from 'node:crypto';
 import {storage,readVersionedJson,commitVersionedJson} from './storage.mjs';
 import {githubFlow,studioHost as host} from './github.mjs';
+import {usage,parsePlan} from './usage.mjs';
 import sharp from 'sharp';
 import {activityPage,readAddress} from './activity.mjs';
 import {passwordGate,passwordCookie} from './studio-password.mjs';
@@ -100,8 +101,20 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
    check(raw&&(await auth.read()).list.some(s=>s.expires>time&&s.session===idHash),401,'请先登录投稿后台。');
    }
    if(op==='list'&&method==='GET'){
-    const items=pictures(await db.read()).map(brief).sort((a,b)=>b.stamp.localeCompare(a.stamp));
-    return send({items});
+    const data=await db.read();
+    const items=pictures(data).map(brief).sort((a,b)=>b.stamp.localeCompare(a.stamp));
+    return send({items,usage:usage(data,now())});
+   }
+   if(op==='usage'&&method==='GET')return send(usage(await db.read(),now()));
+   if(op==='plan'&&method==='POST'){
+    const plan=parsePlan(body||{},now());
+    check(plan,400,'请检查到期日及套餐额度。填写已用流量时也要填写流量额度。');
+    const result=await update(db,data=>{
+     check((data.plan?.updated??null)===body.version,409,'套餐信息已更改，请刷新后重试。');
+     data.plan=plan;
+     return usage(data,now());
+    });
+    return send(result);
    }
    if(op==='activity'&&method==='POST'){
     const {kind='',day='',query='',page=0}=body||{};

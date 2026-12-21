@@ -9,7 +9,7 @@ let time=Date.now();
 const db={
  notes:[{board:'photos',id:8,owner:'private-owner',photos:[{id:1,location:'操场',size:500}],stamp:'2026-12-21T00:00:00Z'},
  {board:'t1',id:22,stamp:'2026-12-20T16:00:00Z',photos:[{id:2,location:'',size:120}]}],rates:{},list:[],
- async read(){return structuredClone({notes:this.notes,list:this.list,rates:this.rates})},
+ async read(){return structuredClone({notes:this.notes,plan:this.plan,list:this.list,rates:this.rates})},
  async commit(value){Object.assign(this,value);return true},
  async photo(){return Buffer.from('example')}
 };
@@ -69,6 +69,20 @@ assert.equal((await run('list')).status,401);
 account=198755113;
 assert.equal((await login()).url,'/studio');
 const items=(await run('list')).output.items;
+const stats=(await run('usage')).output;
+assert.equal(stats.files,2);
+assert.equal(stats.pictures,620);
+assert.equal(stats.privateFiles,1);
+assert.equal(stats.partial,true);
+assert(!JSON.stringify(stats).includes('private-owner'));
+const plan={expiry:'2027-02-28',cdn:2,transfer:1.7,storage:5,version:null};
+assert.equal((await run('usage',undefined,'')).status,401);
+assert.equal((await run('plan',plan,'')).status,401);
+assert.equal((await run('plan',{...plan,expiry:'2027-02-29'})).status,400);
+assert.equal((await run('plan',{...plan,cdn:null})).status,400);
+assert.equal((await run('plan',plan)).status,200);
+assert.equal((await run('plan',plan)).status,409);
+assert.equal((await run('list')).output.usage.plan.transfer,1.7);
 assert.equal(items.length,1);
 assert.equal(items[0].id,1);
 assert(!JSON.stringify(items).includes('private-owner'));

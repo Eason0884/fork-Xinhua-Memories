@@ -9,6 +9,7 @@ for(const [value,name] of Object.entries(labels)){
  for(const id of ['filter','stage'])$(id).add(new Option(name,value));
 }
 function locked(reason){
+ resetUsage();
  switchPanel(false);
  $('logFilters').reset();
  $('desk').hidden=$('logout').hidden=true;
@@ -94,7 +95,7 @@ function filter(keep=active?.id){
 }
 function setBusy(state){
  busy=state;
- for(const id of ['reload','find','filter','logout','place','memo','stage','modelsTab','activityTab'])$(id).disabled=state;
+ for(const id of ['reload','find','filter','logout','place','memo','stage','modelsTab','activityTab','usageTab'])$(id).disabled=state;
 
  if(state)$('save').disabled=$('reset').disabled=true;
 }
@@ -109,7 +110,9 @@ async function enter(signed=false){
  }
  if(!$('desk').hidden)$('summary').textContent='正在读取投稿…';
  try{
-  items=(await api('list')).items;
+  const result=await api('list');
+  items=result.items;
+  if(result.usage)renderUsage(result.usage);
   $('gate').hidden=true;$('desk').hidden=$('logout').hidden=false;
   filter();
  }catch(e){
@@ -194,16 +197,18 @@ $('export').onclick=()=>{
 const kinds={note:'留言',reply:'回复',wall:'照片墙',photos:'建模投稿 · 私密'};
 const logTime=new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Shanghai'});
 let logVersion=0,logPage=0,filters={},hideIP=()=>{};
-function switchPanel(log){
+function switchPanel(log,cloud=false){
  hideIP();
  logVersion++;
  filters={};
  $('events').replaceChildren();
  $('logStatus').textContent='';
  $('pager').hidden=true;
- $('models').hidden=log;
+ $('models').hidden=log||cloud;
+ $('usage').hidden=!cloud;
+ $('usageTab').setAttribute('aria-pressed',String(cloud));
  $('activity').hidden=!log;
- $('modelsTab').setAttribute('aria-pressed',String(!log));
+ $('modelsTab').setAttribute('aria-pressed',String(!log&&!cloud));
  $('activityTab').setAttribute('aria-pressed',String(log));
  if(log)searchLog();
 }
@@ -301,6 +306,109 @@ function searchLog(){
  filters={query:$('logQuery').value,kind:$('logKind').value,day:$('logDay').value};
  loadLog(0);
 }
+let currentUsage=null,usageVersion=0;
+const planKeys=['expiry','storage','cdn','transfer'];
+function resetUsage(){
+ usageVersion++;
+ currentUsage=null;
+ $('planForm').reset();
+ $('planDetails').open=false;
+ $('cloudStats').replaceChildren();
+ $('siteStats').replaceChildren();
+ for(const id of ['cloudAlert','checked','usageStatus','planStatus'])$(id).textContent='';
+ $('calendar').hidden=$('cloudAlert').hidden=true;
+ $('savePlan').disabled=true;
+}
+function bytes(n){
+ if(n<1000)return n+' B';
+ if(n<1e6)return (n/1000).toFixed(1)+' KB';
+ return (n/1e6).toFixed(2)+' MB';
+}
+const dayMs=86400000;
+function renderUsage(data){
+ currentUsage=data;
+ const {time,limits,files,privateFiles,partial}=data;
+ const plan=data.plan||{};
+ const alerts=[];
+ const day=new Date(time+8*3600000).toISOString().slice(0,10);
+ const cloud=$('cloudStats'),site=$('siteStats');
+ cloud.replaceChildren();site.replaceChildren();
+ $('checked').textContent='支付宝云 · 网站统计更新于 '+logTime.format(time)+'（北京时间）';
+ $('usageStatus').textContent=$('planStatus').textContent='';
+ $('savePlan').disabled=false;
+ for(const id of planKeys)$(id).value=plan[id]??'';
+ function reading(group,title,value,hint,ratio,alert){
+  const warn=ratio>=.8;
+  const card=element('article','',warn?'warn':'');
+  card.append(element('span',title),element('strong',value));
+  if(Number.isFinite(ratio)){
+   const bar=element('progress');
+   bar.max=1;bar.value=Math.min(ratio,1);bar.setAttribute('aria-label',title);
+   card.append(bar);
+   hint=Math.floor(100*ratio)+'% · '+hint;
+  }
+  if(warn)alerts.push(alert||title+'达到网站上限的 '+Math.floor(100*ratio)+'%');
+  card.append(element('small',hint));
+  group.append(card);
+ }
+ const days=plan.expiry?(Date.parse(plan.expiry)-Date.parse(day))/dayMs:null;
+ $('calendar').hidden=!(days>0);
+ const due=days===null?'未设置':days<0?'已过登记日期':days===0?'今天到期':'还剩 '+days+' 天';
+ reading(cloud,'续费倒计时',due,plan.expiry||'请填写官方到期日',days!==null&&days<=14?Infinity:null,'服务空间'+due+'，请核对续费状态');
+ const measured=(partial?'至少 ':'')+bytes(data.stored);
+ reading(cloud,'投稿文件占用',measured,plan.storage?'额度 '+plan.storage+' GB（按十进制估算）':'尚未填写云存储额度',plan.storage?data.stored/(plan.storage*1e9):null,'投稿文件已用至少 80% 的登记额度，请核对存储容量');
+ reading(cloud,'CDN 流量 · 手动记录',plan.transfer==null?'未登记':plan.transfer+' / '+plan.cdn+' GB',plan.transfer==null?(plan.cdn?'额度 '+plan.cdn+' GB':'等待核对账单'):'记录于 '+logTime.format(plan.updated),plan.transfer==null?null:plan.transfer/plan.cdn,'登记的 CDN 已用量达到 80% 或以上，请核对本期流量');
+ if(plan.transfer!=null&&time-plan.updated>=7*dayMs)alerts.push('流量记录已有 7 天未核对');
+ reading(site,'照片原图 · '+files+' 张',bytes(data.pictures)+' / '+bytes(limits.pictures),'建模 '+privateFiles+' 张，公开配图 '+(files-privateFiles)+' 张',data.pictures/limits.pictures);
+ reading(site,'投稿条数',data.records+' / '+limits.records,'含留言、回复和照片投稿',data.records/limits.records);
+ reading(site,'投稿记录大小',bytes(data.metadata)+' / '+bytes(limits.metadata),'包含文字、照片信息和审核备注',data.metadata/limits.metadata);
+ $('cloudAlert').textContent=alerts.join('。')||'尚未设置 uniCloud 到期提醒，点击填写套餐信息';
+ $('cloudAlert').hidden=!!plan.expiry&&!alerts.length;
+}
+async function refreshUsage(){
+ const request=++usageVersion;
+ $('refreshUsage').disabled=true;
+ $('usageStatus').textContent='正在读取云端统计…';
+ try{
+  const next=await api('usage');
+  if(request===usageVersion)renderUsage(next);
+ }catch(e){if(request===usageVersion)$('usageStatus').textContent='读取失败，显示的可能是上次统计。请重试或前往官方控制台核对。'}
+ finally{$('refreshUsage').disabled=false}
+}
+$('usageTab').onclick=$('cloudAlert').onclick=()=>{
+ switchPanel(false,true);
+ if(!currentUsage&&!$('refreshUsage').disabled)refreshUsage();
+ if(!currentUsage?.plan?.expiry)$('planDetails').open=true;
+};
+$('refreshUsage').onclick=refreshUsage;
+$('planForm').onsubmit=async event=>{
+ event.preventDefault();
+ if(!currentUsage||$('refreshUsage').disabled)return;
+ const request=++usageVersion;
+ const body={version:currentUsage.plan?.updated??null,expiry:$('expiry').value};
+ for(const id of planKeys.slice(1))body[id]=$(id).value===''?null:$(id).valueAsNumber;
+ $('savePlan').disabled=$('refreshUsage').disabled=true;
+ $('planStatus').textContent='正在保存…';
+ try{
+  const next=await api('plan',body);
+  if(request!==usageVersion)return;
+  renderUsage(next);
+  $('planStatus').textContent='已保存';
+ }catch(e){if(request===usageVersion)$('planStatus').textContent=e.message}
+ finally{$('refreshUsage').disabled=false;if(request===usageVersion)$('savePlan').disabled=false}
+};
+$('calendar').onclick=()=>{
+ const plan=currentUsage?.plan;
+ if(!plan?.expiry)return;
+ const stamp=date=>new Date(date).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+ const due=Date.parse(plan.expiry)+2*3600000;
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Project99//uniCloud//CN','BEGIN:VEVENT',
+ 'UID:p99-'+plan.expiry+'@xinhua-rev.cn','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(due),'DTEND:'+stamp(due+1800000),
+ 'SUMMARY:Project99 uniCloud 到期日 · 核对续费','URL:https://unicloud.dcloud.net.cn/'];
+ for(const d of [14,3,1])lines.push('BEGIN:VALARM','TRIGGER:-P'+d+'D','ACTION:DISPLAY','DESCRIPTION:请核对 Project99 续费','END:VALARM');
+ lines.push('END:VEVENT','END:VCALENDAR','');
+ downloadFile(new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}),'Project99-'+plan.expiry+'.ics');
+};
 $('modelsTab').onclick=()=>switchPanel(false);
 $('activityTab').onclick=()=>switchPanel(true);
 $('logFilters').onsubmit=e=>{e.preventDefault();searchLog()};

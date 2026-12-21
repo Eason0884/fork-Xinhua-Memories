@@ -1,5 +1,6 @@
 import {randomBytes,createHash,createHmac} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {limits} from './usage.mjs';
 import sharp from 'sharp';
 import {attachAddress} from './activity.mjs';
 
@@ -76,7 +77,7 @@ function approve(data,n,bucket){
  const recent=data.notes.filter(r=>now-Date.parse(r.stamp)<60000&&r.owner===n.owner);
  requireValue(recent.length<8,'一分钟内发布较多，请稍后再试。',429);
  const used=data.notes.concat(n).reduce((sum,r)=>sum+r.photos.reduce((a,p)=>a+p.size,0),0);
- requireValue(used<650_000_000&&data.notes.length<3000&&Buffer.byteLength(JSON.stringify(data.notes))<2_500_000,'存储空间已满，请联系维护者。',507);
+ requireValue(used<limits.pictures&&data.notes.length<limits.records&&Buffer.byteLength(JSON.stringify(data.notes))<limits.metadata,'存储空间已满，请联系维护者。',507);
 }
 async function create(db,input,{owner,bucket},address,studioKey){
  const {board,parent,content,files,priv}=validate(input);
@@ -96,7 +97,11 @@ async function create(db,input,{owner,bucket},address,studioKey){
   for(let attempt=0;attempt<4;attempt++){
    if(attempt)data=await db.read();
    approve(data,note,bucket);
-   if(attempt===0)for(const {id,bytes} of pictures){await db.upload(id,bytes);uploaded.push(id)}
+   if(attempt===0)for(const [index,{id,bytes}] of pictures.entries()){
+    const result=await db.upload(id,bytes);
+    uploaded.push(id);
+    if(result?.storedBytes)note.photos[index].storedBytes=result.storedBytes;
+   }
    data.notes.push(note);
    uncertain=true;
    if(await db.commit(data))return {id:note.id};

@@ -20,7 +20,8 @@
 </form>
 </section>
 <section id="desk" hidden>
-<nav aria-label="管理栏目"><button id="modelsTab" aria-controls="models" aria-pressed="true">建模投稿</button><button id="activityTab" aria-controls="activity" aria-pressed="false">网站日志</button></nav>
+<nav aria-label="管理栏目"><button id="modelsTab" aria-controls="models" aria-pressed="true">建模投稿</button><button id="activityTab" aria-controls="activity" aria-pressed="false">网站日志</button><button id="usageTab" aria-pressed="false" aria-controls="usage">云用量</button></nav>
+<button hidden id="cloudAlert"></button>
 <div id="models">
 <div class="row heading"><div><h1>校园照片</h1><p id="summary"></p></div>
 <div class="row"><button id="reload">刷新</button><button id="export">导出位置清单</button></div></div>
@@ -43,6 +44,31 @@
 </div></div>
 <p class="help">这些照片仅供校园建模。修改不会覆盖投稿原文，备注仅站主可见。投稿人仍可撤回，请同步清理已撤回的本地副本。</p>
 </div>
+<section id="usage" hidden>
+<div class="row heading"><div><h1>uniCloud 用量</h1><p id="checked" class="help"></p></div><button id="refreshUsage">刷新统计</button></div>
+<p id="usageStatus" role="status"></p>
+<div class="cloudBox">
+<div class="row heading"><h2>服务空间</h2><a class="btn" href="https://unicloud.dcloud.net.cn/" target="_blank" rel="noopener noreferrer">核对账单与续费 ↗</a></div>
+<div class="readings" id="cloudStats"></div>
+<p class="help">文件量按当前投稿关联的加密照片和缩略图计算，不含旧库、孤立文件或数据库。套餐、到期日及本期 CDN 已用量由站主核对后填写，实际计费请看官方账单。</p>
+<details id="planDetails"><summary>设置额度与到期提醒</summary>
+<form id="planForm">
+<div class="planFields">
+<label>服务空间到期日<input type="date" id="expiry" min="2000-01-01" max="2099-12-31"></label>
+<label>云存储额度（GB）<input type="number" step="any" min="0.000001" id="storage" placeholder="查看套餐详情"></label>
+<label>本期 CDN 额度（GB）<input type="number" step="any" min="0.000001" id="cdn" placeholder="查看套餐详情"></label>
+<label>本期 CDN 已用（GB）<input type="number" step="any" min="0" id="transfer" placeholder="查看用量监控"></label>
+</div>
+<p class="help">可留空。保存后各设备同步，已填流量的核对时间也会更新。到期前 14 天或用量达到 80% 时，登录后台即可看到提醒。跨计费周期请重新核对流量。</p>
+<div class="row"><button class="primary" id="savePlan">保存设置</button><span role="status" id="planStatus"></span></div>
+</form></details>
+</div>
+<div class="cloudBox"><h2>网站投稿上限</h2><div class="readings" id="siteStats"></div>
+<p class="help">达到任一上限都会影响新投稿。请先备份，再检查网站限制。续费不会改变这些上限。</p></div>
+<div class="cloudBox"><h2>离开后台后接收提醒</h2>
+<p class="help">在 uniCloud 控制台设置到期通知，并在支付宝云服务空间的「用量监控与报警」中核对云函数、数据库、云存储和 CDN。本站不会主动发送短信或邮件。</p>
+<div class="row"><a class="btn" href="https://unicloud.dcloud.net.cn/pages/product-alarm/rule-list" target="_blank" rel="noopener noreferrer">官方告警设置 ↗</a><a class="btn" href="https://doc.dcloud.net.cn/uniCloud/monitor/alipay-monitor.html" target="_blank" rel="noopener noreferrer">用量监控说明 ↗</a><button id="calendar" hidden>下载续费日历（提前 14、3、1 天）</button></div></div>
+</section>
 <section id="activity" hidden>
 <div class="row heading"><div><h1>网站日志</h1><p class="help">仅显示尚未撤回的网站投稿，时间为北京时间。匿名编号对应浏览器，编号和 IP 都不能证明本人身份。</p></div>
 <button id="refreshLog">刷新</button></div>

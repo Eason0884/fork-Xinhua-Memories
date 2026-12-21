@@ -114,14 +114,16 @@ export function connectCloud(config,master,request=transport){
    need(Array.isArray(doc.data.notes)&&doc.data.rates);
    return {...doc.data,etag:doc.etag};
   },
-  async commit({notes,rates,etag}){
+  async commit({notes,rates,etag,plan}){
    clearExpired(notes);
-   return write('book',{notes,rates},etag);
+   return write('book',{notes,rates,plan},etag);
   },
   async upload(id,bytes){
    const key='photo-'+id;
    const preview=await sharp(bytes).resize(520,520,{fit:'inside',withoutEnlargement:true}).jpeg({quality:72}).toBuffer();
    need((await call('upload',key,{next:revision(),body:seal(key,bytes),thumb:seal(key+'/thumb',preview)})).ok);
+   // Each encrypted file includes a 12-byte IV and a 16-byte authentication tag.
+   return {storedBytes:bytes.length+preview.length+56};
   },
   async photo(id,thumb=false){
    const key='photo-'+id;

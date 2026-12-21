@@ -102,3 +102,25 @@ nav button[aria-pressed=true]{background:#eff8ff;color:#102d4b}
  .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+nav{max-width:100%;flex-wrap:wrap}
+#cloudAlert{display:block;margin-top:16px;border-radius:16px;text-align:left;color:#ffdfa3;background:#593c245c;border-color:#efbd774a;white-space:normal}
+.cloudBox{margin:16px 0;padding:clamp(16px,3vw,30px);background:linear-gradient(130deg,#ceeaff14,#7badca08);border:1px solid var(--line);border-radius:24px}
+.cloudBox .heading{margin:0}
+.cloudBox .help{margin:14px 0}
+.cloudBox summary{cursor:pointer;color:#b6f5e8}
+.readings,.planFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:22px 0 12px}
+.planFields{grid-template-columns:repeat(4,minmax(0,1fr))}
+.planFields label,.planFields input{min-width:0;width:100%}
+.readings article{display:grid;align-content:start;gap:5px;min-width:0}
+.readings strong{font-size:clamp(19px,2vw,25px);font-weight:500;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.readings span{color:#c2e6ec}
+.readings small{color:var(--quiet)}
+.readings progress{width:100%;height:8px;accent-color:#80e6cf;margin:6px 0}
+.readings .warn strong,#usageStatus,#planStatus{color:#ffda98}
+.readings .warn progress{accent-color:#ffbd70}
+@media(max-width:740px){
+ nav button{padding:8px 11px;font-size:13px}
+ .readings,.planFields{grid-template-columns:minmax(0,1fr);gap:16px}
+ .readings article+article{border-top:1px solid var(--line);padding-top:14px}
+}

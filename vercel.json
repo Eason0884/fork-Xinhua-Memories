@@ -1,6 +1,6 @@
 {
   "regions": [
-    "hkg1"
+    "hnd1"
   ],
   "functions": {
     "api/studio.mjs": {

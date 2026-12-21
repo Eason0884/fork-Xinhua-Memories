@@ -94,16 +94,126 @@ async function api(url,method='GET',payload){
  if(!res.ok)throw Error(data.error||'暂时无法完成，请重试');
  return data;
 }
+const nav=$('nav'),lens=$('#lens'),tabs=$$('nav a');
+lens.setAttribute('aria-hidden','true');
+const labels=tabs.map(a=>{
+ a.draggable=false;
+ const span=document.createElement('span');
+ span.dataset.label=a.textContent;
+ lens.append(span);
+ return span;
+});
+let drag=null,blockClick=false;
+function positionLens(left,width){
+ lens.style.setProperty('--left',left+'px');
+ lens.style.width=width+'px';
+}
 function selectTab(){
- const target = boards[route] ? (route.startsWith('c')?'classes':'topics') : route;
- for(const a of $$('nav a')){
+ if(drag)return;
+ const target=boards[route]?(route.startsWith('c')?'classes':'topics'):route;
+ const origin=nav.getBoundingClientRect().left+nav.clientLeft;
+ const rects=tabs.map(a=>a.getBoundingClientRect());
+ tabs.forEach((a,i)=>{
+  const left=rects[i].left-origin,width=rects[i].width;
+  labels[i].style.left=left+'px';
+  labels[i].style.width=width+'px';
   if(a.hash==='#'+target){
    a.setAttribute('aria-current','page');
-   $('#lens').style.width=a.offsetWidth+'px';
-   $('#lens').style.transform=`translateX(${a.offsetLeft}px)`;
+   positionLens(left,width);
   }else a.removeAttribute('aria-current');
+ });
+}
+nav.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||drag)return;
+ blockClick=false;
+ const a=e.target.closest('a[aria-current]');
+ if(!a||busy||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+ const boxes=tabs.map(tab=>tab.getBoundingClientRect());
+ const start=tabs.indexOf(a);
+ const grab=(e.clientX-boxes[start].left)/boxes[start].width;
+ // Keep the same point under the finger even as the pill changes width.
+ const stops=boxes.map(b=>b.left+grab*b.width);
+ drag={id:e.pointerId,type:e.pointerType,start,index:start,from:route,x:e.clientX,boxes,stops,
+  origin:nav.getBoundingClientRect().left+nav.clientLeft};
+ a.setPointerCapture(e.pointerId);
+});
+function showDragPage(index){
+ const next=index===drag.start?drag.from:tabs[index].hash.slice(1);
+ if(next===route)return;
+ // Preserve the original form and search if dragged back.
+ if(route===drag.from&&!book.hidden&&!book.querySelector(':scope > [role=status]')){
+  drag.original={nodes:[...book.childNodes],records};
+ }
+ render(true,next);
+}
+function moveLens(){
+ const {x,boxes,stops,origin}=drag;
+ drag.frame=0;
+ let i=0;
+ while(i<stops.length-2&&x>stops[i+1])i++;
+ const t=Math.max(0,Math.min(1,(x-stops[i])/(stops[i+1]-stops[i])));
+ const a=boxes[i],b=boxes[i+1];
+ positionLens(a.left-origin+t*(b.left-a.left),a.width+t*(b.width-a.width));
+ const index=x<(a.right+b.left)/2?i:i+1;
+ if(index===drag.index)return;
+ drag.index=index;
+ clearTimeout(drag.timer);
+ // Skip loading intermediate pages on a fast sweep across the whole bar.
+ drag.timer=setTimeout(()=>showDragPage(index),80);
+}
+nav.addEventListener('pointermove',e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ if(!drag.active){
+  if(Math.abs(e.clientX-drag.x)<4)return;
+  drag.active=true;
+  nav.classList.add('dragging');
+ }
+ drag.x=e.clientX;
+ if(!drag.frame)drag.frame=requestAnimationFrame(moveLens);
+});
+function finishDrag(e,commit=false){
+ if(!drag||(e&&drag.id!==e.pointerId))return;
+ cancelAnimationFrame(drag.frame);
+ if(drag.active&&commit){
+  drag.x=e.clientX;
+  moveLens();
+ }
+ clearTimeout(drag.timer);
+ if(drag.active){
+  blockClick=true;
+  const index=commit?drag.index:drag.start;
+  if(index!==drag.start)history.pushState(null,'',tabs[index].hash);
+  showDragPage(index);
+  if(index!==drag.start){
+   scrollTo(0,0);
+   tabs[index].focus({preventScroll:true});
+  }
+ }
+ const {start,id,active,boxes}=drag;
+ drag=null;
+ nav.classList.remove('dragging');
+ if(tabs[start].hasPointerCapture(id))tabs[start].releasePointerCapture(id);
+ if(active)selectTab();
+ // Some touch browsers omit click after pointer capture. A tap in a
+ // discussion should still lead back to its parent directory.
+ else if(commit&&e.pointerType==='touch'&&boards[route]){
+  const b=boxes[start];
+  if(e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom){
+   blockClick=true;
+   location.hash=tabs[start].hash;
+  }
  }
 }
+nav.addEventListener('contextmenu',e=>{if(drag?.type==='touch')e.preventDefault()});
+nav.addEventListener('pointerup',e=>finishDrag(e,true));
+nav.addEventListener('pointercancel',finishDrag);
+nav.addEventListener('lostpointercapture',finishDrag);
+nav.addEventListener('click',e=>{
+ if(blockClick&&e.detail)e.preventDefault();
+ blockClick=false;
+},true);
+window.addEventListener('blur',()=>finishDrag());
+window.addEventListener('keydown',e=>{if(e.key==='Escape')finishDrag()});
 function directory(isClass,counts){
  const key=isClass?'c':'t';
  const heading=isClass?'班级专区':'回忆话题';
@@ -156,9 +266,8 @@ function thread(){
   update();
  }
 }
-async function render(reset=true){
+async function render(reset=true,next=location.hash.slice(1)){
  const current=++generation;
- const next=location.hash.slice(1);
  route=Object.hasOwn(boards,next)||['topics','classes','photos'].includes(next)?next:'home';
  if(published&&$('#openLive'))$('#openLive').href='https://xinhua-memories.vercel.app/#'+route;
  if(modal.open)modal.close();
@@ -169,21 +278,27 @@ async function render(reset=true){
  document.body.classList.toggle('inside',!index);
  document.title= index?title:`${boards[route]?.name||({topics:'回忆话题',classes:'班级专区',photos:'照片投稿'})[route]} · ${title}`;
  selectTab();
- if(reset)scrollTo(0,0);
+ if(reset&&!drag)scrollTo(0,0);
  if(index)return;
+ if(drag?.original&&route===drag.from){
+  records=drag.original.records;
+  book.replaceChildren(...drag.original.nodes);
+  return;
+ }
  if(reset){
   book.classList.remove('reveal');
-  book.innerHTML='<p role="status">正在翻页…</p>';
-  book.focus({preventScroll:true});
+  const heading={topics:'回忆话题',classes:'班级专区',photos:'校园照片投稿'}[route];
+  book.innerHTML=(drag&&heading?'<h2>'+heading+'</h2>':'')+'<p role="status">正在翻页…</p>';
+  if(!drag)book.focus({preventScroll:true});
   void book.offsetWidth;
   book.classList.add('reveal');
  }
  try{
   const group=['topics','classes'].includes(route);
-  const result=await api(group?'counts':'board/'+route);
+  const data=await (group&&drag?(drag.counts??=api('counts')):api(group?'counts':'board/'+route));
   if(generation!==current)return;
-  if(group)return directory(route==='classes',result);
-  records=result;
+  if(group)return directory(route==='classes',data);
+  records=data;
   if(route==='photos')published?photoGuide():photosPage();
   else thread();
  }catch(e){
@@ -370,7 +485,7 @@ for(let i=0;i<20;i++){
  s.style.cssText=`left:${Math.random()*54}%;top:${15+Math.random()*76}%;width:${size}px;height:${size}px;animation-delay:-${Math.random()*20}s;animation-duration:${7+Math.random()*9}s`;
  $('#light').append(s);
 }
-addEventListener('hashchange',()=>render());
-addEventListener('resize',selectTab);
+addEventListener('hashchange',()=>{finishDrag();render()});
+addEventListener('resize',()=>{if(drag)finishDrag();else selectTab()});
 document.fonts.ready.then(selectTab);
 render();

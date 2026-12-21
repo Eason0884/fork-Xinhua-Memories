@@ -12,13 +12,12 @@
 <section id="gate">
 <h1>投稿管理</h1>
 <p role="status" id="message">正在检查登录状态…</p>
-<div id="login" hidden>
-<a class="btn github" id="github" href="/api/studio?op=github">使用 GitHub 登录 <span>↗</span></a>
-<p class="help">仅限站主 Foamfish01 管理建模投稿和查看网站日志。普通访客无需登录即可投稿。</p>
-<form id="setup" hidden method="post" action="https://github.com/settings/apps/new">
-<input type="hidden" name="manifest" id="manifest">
-<p class="help">首次使用请先登录 Foamfish01，在 GitHub 创建专用的私有登录应用。无需安装到仓库或手动填写密钥。</p>
-<button type="submit" class="primary">在 GitHub 创建登录应用 ↗</button></form></div>
+<form id="login" hidden method="post" action="/api/studio?op=login">
+<label for="password">管理密码</label>
+<input id="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="请输入管理密码">
+<button class="primary" id="loginButton" type="submit">登录后台</button>
+<p class="help">仅限站主管理投稿和查看网站日志。登录有效期为 30 分钟。</p>
+</form>
 </section>
 <section id="desk" hidden>
 <nav aria-label="管理栏目"><button id="modelsTab" aria-controls="models" aria-pressed="true">建模投稿</button><button id="activityTab" aria-controls="activity" aria-pressed="false">网站日志</button></nav>

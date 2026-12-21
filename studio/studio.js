@@ -3,18 +3,6 @@ const $=id=>document.getElementById(id);
 const labels={new:'待审核',accepted:'已采纳',modeled:'已建模',skipped:'暂不采用'};
 const fmt=(stamp,short=false)=>new Date(stamp).toLocaleString('zh-CN',{dateStyle:short?'short':'medium',...(short?{}:{timeStyle:'short'}),timeZone:'Asia/Shanghai'});
 const photoUrl=id=>`/api/studio?op=photo&id=${id}`;
-const params=new URLSearchParams(location.search);
-const signErrors={
- owner:'仅限 Foamfish01 账号，请切换 GitHub 账号后重试。',
- invalid:'授权已取消或已过期，请重试。',
- setup:'站主尚未完成 GitHub 登录配置。',
- service:'GitHub 授权未完成，请重新登录。',
- storage:'暂时无法读取登录配置，请稍后重新登录。',
- registration:'未能换取 GitHub 应用配置，请重新开始设置。',
- saveConfig:'未能确认配置已保存，请先尝试登录。',
- session:'已通过 GitHub 验证，登录会话未能保存，请重新登录。',
- configured:'已配置完成，请使用 GitHub 登录。'
-};
 if(location.hash||location.search)history.replaceState(null,'','/studio');
 let items=[],visible=[],active=null,busy=false;
 for(const [value,name] of Object.entries(labels)){
@@ -24,6 +12,7 @@ function locked(reason){
  switchPanel(false);
  $('logFilters').reset();
  $('desk').hidden=$('logout').hidden=true;
+ $('password').value='';
  $('gate').hidden=$('login').hidden=false;
  $('message').textContent=reason;
 
@@ -35,7 +24,12 @@ function locked(reason){
  active=null;items=[];visible=[];
 }
 async function api(op,body){
- const r=await fetch('/api/studio?op='+op,{cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+ let r;
+ for(let attempt=0;attempt<3;attempt++){
+  r=await fetch('/api/studio?op='+op,{cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+  if(r.status!==503||!['list','activity'].includes(op)||attempt===2)break;
+  await new Promise(resolve=>setTimeout(resolve,350));
+ }
  const data=await r.json();
  if(r.status===401)locked(data.error);
  if(!r.ok)throw Error(data.error||'请稍后重试。');
@@ -104,37 +98,47 @@ function setBusy(state){
 
  if(state)$('save').disabled=$('reset').disabled=true;
 }
-async function enter(){
+async function enter(signed=false){
  setBusy(true);
  $('message').textContent='正在读取投稿…';
+ if(signed){
+  $('gate').hidden=true;
+  $('desk').hidden=$('logout').hidden=false;
+  $('empty').hidden=true;
+  $('edit').hidden=true;
+ }
+ if(!$('desk').hidden)$('summary').textContent='正在读取投稿…';
  try{
   items=(await api('list')).items;
   $('gate').hidden=true;$('desk').hidden=$('logout').hidden=false;
   filter();
  }catch(e){
-  if($('desk').hidden){
-   locked(signErrors[params.get('signin')]||e.message);
-   if(params.has('setup')||['setup','registration'].includes(params.get('signin'))){
-    try{
-     const result=await api('manifest');
-     $('manifest').value=JSON.stringify(result.manifest);
-     $('setup').action=result.action;
-     $('setup').hidden=false;
-     $('github').hidden=true;
-     $('message').textContent='首次连接 GitHub';
-    }catch(err){$('message').textContent=err.message}
-   }
-  }
-  else alert(e.message);
+  if($('desk').hidden)locked(e.message);
+  else $('summary').textContent='暂时无法读取投稿，请点刷新重试。';
  }finally{setBusy(false)}
 }
+$('login').onsubmit=async e=>{
+ e.preventDefault();
+ if(busy)return;
+ const field=$('password');
+ $('loginButton').disabled=true;
+ $('message').textContent='正在验证…';
+ try{
+  await api('login',{password:field.value});
+  field.value='';
+  await enter(true);
+ }catch(error){
+  $('message').textContent=error.message;
+  field.focus();
+ }finally{$('loginButton').disabled=false}
+};
 
 $('logout').onclick=async()=>{
  if(!mayLeave())return;
  switchPanel(false);
  setBusy(true);
  try{await api('logout',{});locked('已退出登录。')}
- catch(e){alert('未能确认退出，请重新尝试。')}
+ catch(e){locked('本页已锁定，未能确认云端退出。请关闭浏览器。')}
  finally{setBusy(false)}
 };
 $('reload').onclick=()=>{if(mayLeave())enter()};

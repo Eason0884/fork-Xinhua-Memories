@@ -3,6 +3,7 @@ import {storage,readVersionedJson,commitVersionedJson} from './storage.mjs';
 import {githubFlow,studioHost as host} from './github.mjs';
 import sharp from 'sharp';
 import {activityPage,readAddress} from './activity.mjs';
+import {passwordGate,passwordCookie} from './studio-password.mjs';
 
 const sessionsPath='memory99/v1/studio/session-list.json';
 const cookieName='__Host-m99github';
@@ -42,8 +43,9 @@ function byId(data,id){
  check(found,404,'这张照片已撤回或不存在。');
  return found;
 }
-export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_STUDIO_KEY,githubOptions,now=Date.now}={}){
+export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_STUDIO_KEY,githubOptions,verifier,now=Date.now}={}){
  const secret=(key||'').trim();
+ const passwords=verifier===undefined?null:passwordGate(secret,verifier);
  const oauth=githubFlow(Buffer.from(secret,'hex'),githubOptions);
  return async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store, max-age=0');
@@ -51,7 +53,7 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
   res.setHeader('X-Robots-Tag','noindex, nofollow');
   res.setHeader('X-Content-Type-Options','nosniff');
   const send=(value,status=200)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(value))};
-  const setCookie=(id,age)=>res.setHeader('Set-Cookie',cookieName+'='+id+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Strict');
+  const setCookie=(id,age)=>res.setHeader('Set-Cookie',(passwords?passwordCookie:cookieName)+'='+id+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Strict');
   try{
    check(/^[0-9a-f]{64}$/i.test(secret),503,'后台暂时不可用。');
    const {headers,method,body}=req;
@@ -63,6 +65,20 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
     check(method==='POST'&&headers.origin==='https://'+host&&(!headers['sec-fetch-site']||headers['sec-fetch-site']==='same-origin'),403,'请求来源无效。');
     check(headers['content-type']?.split(';')[0]==='application/json'&&Number(headers['content-length']||0)<16384);
    }
+   if(passwords){
+    if(op==='login'&&method==='POST')return await passwords.login(req,res,send,time,setCookie);
+    const token=passwords.verify(headers.cookie,time);
+    if(op==='logout'&&method==='POST'){
+     setCookie('',0);
+     if(token)await update(auth,state=>{
+      state.list=state.list.filter(s=>s.expires>time&&s.revoked!==token.revoked);
+      state.list.push(token);
+     });
+     return send({ok:true});
+    }
+    check(token,401,'请输入管理密码。');
+    check(!(await auth.read()).list.some(s=>s.revoked===token.revoked),401,'登录已失效，请重新登录。');
+   }else{
    if(await oauth(req,res,send,async state=>{
     const token=randomBytes(32).toString('hex');
     await update(auth,record=>{
@@ -82,6 +98,7 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
     setCookie('',0);return send({ok:true});
    }
    check(raw&&(await auth.read()).list.some(s=>s.expires>time&&s.session===idHash),401,'请先登录投稿后台。');
+   }
    if(op==='list'&&method==='GET'){
     const items=pictures(await db.read()).map(brief).sort((a,b)=>b.stamp.localeCompare(a.stamp));
     return send({items});

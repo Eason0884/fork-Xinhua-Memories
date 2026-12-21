@@ -2,7 +2,8 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const book = $('#book'), modal = $('#modal');
-const title = '留在马场道99号的回忆';
+const title='Project99';
+const pages={topics:'回忆话题',classes:'班级专区',y2026:'2026 届',wall:'照片墙',photos:'建模投稿'};
 const prompts = [
  ['那些集体活动中的事','军训、学农、运动会……哪一次让你觉得，幸好我们在一起？'],
  ['想对大学说的话','在走进下一座校园之前，你想先和它说些什么？'],
@@ -37,35 +38,28 @@ async function readArchive(path){
  if(path==='counts')return Object.fromEntries(Object.entries(archive).map(([k,v])=>[k,v.length]));
  return archive[path.slice(6)]||[];
 }
-function draft(parent){
- const options=Object.entries(boards).map(([key,b])=>`<option value="${key}" ${key===route?'selected':''}>${b.name}</option>`).join('');
- popup('写在这台设备上',`<form id="draft"><select aria-label="选择话题或班级" ${parent?'disabled':''}>${options}</select>
+function draft(parent,board){
+ popup('写在这台设备上',`<form id="draft"><p>${board.startsWith('c')?'2026 届 · ':''}${boards[board].name}</p>
  <textarea maxlength="2000" placeholder="从你还记得的那一刻写起……" aria-label="草稿"></textarea>
  <small>草稿只保存在当前浏览器，其他人看不到。每个话题和回复各存一份，清除网站数据后会丢失。</small>
  <p class="error" role="alert"></p><div class="bar"><button type="button" class="pale" id="erase">删除草稿</button><button type="submit" class="main">保存草稿</button></div></form>`);
- const form=$('#draft'),box=form.querySelector('textarea'),pick=form.querySelector('select');
- const key=()=>`xinhua-99:${pick.value}:${parent||'thread'}`;
+ const form=$('#draft'),box=form.querySelector('textarea'),key=`xinhua-99:${board}:${parent||'thread'}`;
  const status=form.querySelector('.error');
- const load=()=>{try{box.value=localStorage.getItem(key())||''}catch{status.textContent='浏览器禁止了本机存储，请先自行复制。'}};
- load();box.focus();
- let was=pick.value;
- pick.onchange=()=>{
-  const next=pick.value;
-  pick.value=was;
-  if(box.value.trim()&&!store())return;
-  was=next;pick.value=next;load();
+ try{box.value=localStorage.getItem(key)||''}catch{status.textContent='浏览器禁止了本机存储，请先自行复制。'}
+ box.focus();
+ form.onsubmit=e=>{
+  e.preventDefault();
+  try{
+   if(box.value.trim())localStorage.setItem(key,box.value);else localStorage.removeItem(key);
+   modal.close();alertUser(box.value.trim()?'草稿已保存在当前浏览器':'已清除本机草稿');
+  }catch{status.textContent='无法保存，请先复制文字。'}
  };
- function store(){
-  try{if(box.value.trim())localStorage.setItem(key(),box.value);else localStorage.removeItem(key());return true}
-  catch{status.textContent='无法保存，请先复制文字。';return false}
- }
- form.onsubmit=e=>{e.preventDefault();if(store()){modal.close();alertUser(box.value.trim()?'草稿已保存在当前浏览器':'已清除本机草稿')}};
- $('#erase').onclick=()=>{box.value='';if(store()){modal.close();alertUser('已删除本机草稿')}};
+ $('#erase').onclick=()=>{box.value='';form.requestSubmit()};
 }
 function photoGuide(){
- book.innerHTML=`<h2>校园照片投稿</h2><p class="sub">照片在互动版单独提交，仅供校园建模使用。</p>
+ book.innerHTML=`<h2>建模投稿</h2><p class="sub">照片在互动版单独提交，仅供校园建模使用。</p>
  <div class="empty">${icon('photo')}<p>请为每张照片注明位置，避开人脸、证件和联系方式。</p>
- <a href="https://xinhua-memories.vercel.app/#photos" class="main">去互动版投稿</a></div>`;
+ <a href="https://xinhua-rev.cn/#photos" class="main">去互动版投稿</a></div>`;
 }
 const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 const safe = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -110,7 +104,7 @@ function positionLens(left,width){
 }
 function selectTab(){
  if(drag)return;
- const target=boards[route]?(route.startsWith('c')?'classes':'topics'):route;
+ const target=route==='y2026'?'classes':boards[route]?(route.startsWith('c')?'classes':'topics'):route;
  const origin=nav.getBoundingClientRect().left+nav.clientLeft;
  const rects=tabs.map(a=>a.getBoundingClientRect());
  tabs.forEach((a,i)=>{
@@ -196,7 +190,7 @@ function finishDrag(e,commit=false){
  if(active)selectTab();
  // Some touch browsers omit click after pointer capture. A tap in a
  // discussion should still lead back to its parent directory.
- else if(commit&&e.pointerType==='touch'&&boards[route]){
+ else if(commit&&e.pointerType==='touch'&&(boards[route]||route==='y2026')){
   const b=boxes[start];
   if(e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom){
    blockClick=true;
@@ -214,14 +208,21 @@ nav.addEventListener('click',e=>{
 },true);
 window.addEventListener('blur',()=>finishDrag());
 window.addEventListener('keydown',e=>{if(e.key==='Escape')finishDrag()});
+function yearsPage(){
+ book.innerHTML=`<h2>班级专区</h2><p class="sub">选择毕业年份，回到自己的班级。</p>
+ <div class="years"><a class="yearFolder" href="#y2026">
+  <span class="folio" aria-hidden="true"><i></i><i></i><i></i></span>
+  <span class="folderFace"><strong>2026 届</strong><span>${classes.length} 个班级 ${icon('arrow')}</span></span>
+ </a></div>`;
+}
 function directory(isClass,counts){
  const key=isClass?'c':'t';
- const heading=isClass?'班级专区':'回忆话题';
+ const heading=isClass?'2026 届':'回忆话题';
  const rows=Object.entries(boards).filter(([id])=>id[0]===key||(!isClass&&id==='food')).map(([id,b])=>
   `<a class="row" href="#${id}" data-key="${id.slice(1)} ${b.name} ${b.hint}">
     ${isClass?`<b>${b.name}</b>`:`<i>${id==='food'?'※':id.slice(1).padStart(2,'0')}</i>${b.name}`}
     <small>${counts[id]?counts[id]+' 条':''}</small>${icon('chev')}</a>`).join('');
- book.innerHTML=`<div class="line"><div><h2>${heading}</h2><p class="sub">${isClass?'2026 届，回自己的班里坐坐。':'18 个话题和 1 个食堂专题，来自 2026 届新华同学的接龙。'}</p></div>
+ book.innerHTML=`${isClass?`<a class="back" href="#classes">${icon('arrow')} 班级专区</a>`:''}<div class="line"><div><h2>${heading}</h2><p class="sub">${isClass?'2026 届，回自己的班里坐坐。':'18 个话题和 1 个食堂专题，来自 2026 届新华同学的接龙。'}</p></div>
  <label class="search">${icon('search')}<input type="search" aria-label="查找分区" placeholder="${isClass?'找班级':'搜索话题'}"></label></div>
  <div class="directory ${isClass?'classes':''}">${rows}</div><p class="sub" id="none" hidden>没找到匹配的${isClass?'班级':'话题'}，换个词试试。</p>`;
  $('.search input').oninput=e=>{
@@ -243,7 +244,7 @@ function entry(n){
 function thread(){
  const {name,hint}=boards[route],room=route[0]==='c';
  const write=`<button class="main" data-act="write">${icon('pen')}${published?'写草稿':'写回忆'}</button>`;
- book.innerHTML=`<a href="#${room?'classes':'topics'}" class="back">${icon('arrow')} ${room?'班级专区':'回忆话题'}</a>
+ book.innerHTML=`<a href="#${room?'y2026':'topics'}" class="back">${icon('arrow')} ${room?'2026 届':'回忆话题'}</a>
  <div class="line"><div><h2>${room?'2026 届 ':''}${name}</h2><p class="sub">${hint}</p></div>${records.length?write:''}</div>
  ${records.length?records.map(entry).join(''):`<div class="empty">${icon('pen')}<p>${published?'原文档的这一页还是空白。':'这一页，等你写下第一句。'}</p>${write}</div>`}`;
  if(records.length){
@@ -268,15 +269,15 @@ function thread(){
 }
 async function render(reset=true,next=location.hash.slice(1)){
  const current=++generation;
- route=Object.hasOwn(boards,next)||['topics','classes','photos'].includes(next)?next:'home';
- if(published&&$('#openLive'))$('#openLive').href='https://xinhua-memories.vercel.app/#'+route;
+ route=Object.hasOwn(boards,next)||Object.hasOwn(pages,next)?next:'home';
+ if(published&&$('#openLive'))$('#openLive').href='https://xinhua-rev.cn/#'+route;
  if(modal.open)modal.close();
  const index=route==='home';
  focusMode(false);
  $('#home').hidden=!index;
  book.hidden=index;
  document.body.classList.toggle('inside',!index);
- document.title= index?title:`${boards[route]?.name||({topics:'回忆话题',classes:'班级专区',photos:'照片投稿'})[route]} · ${title}`;
+ document.title= index?title:`${boards[route]?.name||pages[route]} · ${title}`;
  selectTab();
  if(reset&&!drag)scrollTo(0,0);
  if(index)return;
@@ -287,19 +288,22 @@ async function render(reset=true,next=location.hash.slice(1)){
  }
  if(reset){
   book.classList.remove('reveal');
-  const heading={topics:'回忆话题',classes:'班级专区',photos:'校园照片投稿'}[route];
+  const heading=pages[route];
   book.innerHTML=(drag&&heading?'<h2>'+heading+'</h2>':'')+'<p role="status">正在翻页…</p>';
   if(!drag)book.focus({preventScroll:true});
   void book.offsetWidth;
   book.classList.add('reveal');
  }
  try{
-  const group=['topics','classes'].includes(route);
+  if(route==='classes')return yearsPage();
+  if(route==='wall'&&published)return wallPage([]);
+  const group=['topics','y2026'].includes(route);
   const data=await (group&&drag?(drag.counts??=api('counts')):api(group?'counts':'board/'+route));
   if(generation!==current)return;
-  if(group)return directory(route==='classes',data);
+  if(group)return directory(route==='y2026',data);
   records=data;
-  if(route==='photos')published?photoGuide():photosPage();
+  if(route==='wall')wallPage(records);
+  else if(route==='photos')published?photoGuide():photosPage();
   else thread();
  }catch(e){
   if(generation===current)book.innerHTML=`<p>${safe(e.message)}</p><button class="pale" data-act="retry">重新加载</button>`;
@@ -343,36 +347,120 @@ function fileEvents(form,button,items,limit,paint){
  button.ondragleave=()=>button.classList.remove('drag');
  button.ondrop=e=>{e.preventDefault();button.classList.remove('drag');add(e.dataTransfer.files)};
 }
-function compose(parent){
- if(published)return draft(parent);
- const reply=records.find(n=>n.id===parent);
- const options=Object.entries(boards).map(([key,b])=>`<option value="${key}" ${key===route?'selected':''}>${key==='food'?'专题':key[0]==='c'?'2026 届':'话题 '+key.slice(1)} · ${b.name}</option>`).join('');
- popup(reply?'匿名回复':'写一段回忆',`<form id="editor">
- ${reply?`<blockquote>${safe(reply.content.slice(0,90)||'一张回忆配图')}</blockquote>`:`<select aria-label="选择话题或班级" required><option value="">选择话题或班级</option>${options}</select>`}
- <textarea maxlength="2000" aria-label="正文" placeholder="${reply?'想接着说些什么？':'从你还记得的那一刻写起……'}"></textarea>
- <div class="bar"><button type="button" class="back" id="add">${icon('photo')}添加照片</button>${picker}<small id="counter">0 / 2000</small></div>
- <div class="thumbs"></div><small class="progress" role="status"></small>
- <small>匿名内容和配图对本机访客可见。请隐去姓名、正脸和联系方式。保留浏览器数据才能撤回。</small>
- <div class="error" role="alert"></div><div class="bar"><small>最多 3 张配图</small><button type="submit" class="main">${reply?'匿名回复':'匿名发布'}</button></div></form>`);
- const form=$('#editor'), field=form.querySelector('textarea'),items=[];
+function chooseDestination(step='start',draftState){
+ const isClass=step==='y2026';
+ const back=step==='start'?'':isClass?'classes':'start';
+ const menu=[
+  ['classes','班级专区','按毕业届别和班级投稿','folder'],
+  ['topics','回忆话题','18 个话题和食堂专题','pen'],
+  ['wall','照片墙','分享可以公开展示的照片','photo']
+ ];
+ let options;
+ if(step==='start')options=menu;
+ else if(step==='classes')options=[['y2026','2026 届',classes.length+' 个班级','folder']];
+ else options=Object.entries(boards).filter(([id])=>id.startsWith('c')===isClass).map(([id,b])=>[id,b.name]);
+ const buttons=options.map(([key,name,note,symbol])=>`<button type="button" data-pick="${key}">
+  ${symbol?`<i>${icon(symbol)}</i>`:''}<span>${name}${note?`<small>${note}</small>`:''}</span>${icon('chev')}</button>`).join('');
+ popup(({start:'写回忆',classes:'选择毕业届别',topics:'选择回忆话题',y2026:'2026 届 · 选择班级'})[step],
+  `${back?`<button type="button" class="back" id="up">${icon('arrow')} ${isClass?'选择毕业届别':'选择投稿位置'}</button>`:''}
+  <div class="choices ${isClass?'chooseClass':''}">${buttons}</div>`);
+ modal.scrollTop=0;
+ if(back)$('#up').onclick=()=>chooseDestination(back,draftState);
+ $('.choices').onclick=e=>{
+  const key=e.target.closest('[data-pick]')?.dataset.pick;
+  if(!key)return;
+  if(Object.hasOwn(boards,key)||key==='wall')compose(null,key,draftState);
+  else chooseDestination(key,draftState);
+ };
+}
+function compose(parent,board,state={}){
+ const wall=board==='wall';
+ if(published){
+  if(wall)location.href='https://xinhua-rev.cn/#wall';
+  else draft(parent,board);
+  return;
+ }
+ const reply=parent?records.find(n=>n.id===parent):null;
+ const name=wall?'照片墙':(board.startsWith('c')?'班级专区 · 2026 届 · ':'回忆话题 · ')+boards[board].name;
+ popup(reply?'匿名回复':wall?'投稿到照片墙':'写一段回忆',`<form id="editor">
+ ${reply?`<blockquote>${safe(reply.content.slice(0,90)||'一张回忆配图')}</blockquote>`:`<button type="button" class="destination" id="changeBoard">${icon('arrow')}<span>${name}</span><small>更改</small></button>`}
+ ${wall?`<button type="button" class="drop" id="add">${icon('photo')}选择或拖入照片<small>JPG、PNG、WebP · 最多 3 张</small></button>`:''}
+ ${picker}<div class="thumbs"></div><small class="progress" role="status"></small>
+ <textarea maxlength="2000" aria-label="${wall?'照片说明':'正文'}" placeholder="${reply?'想接着说些什么？':wall?'照片拍在哪里？有什么故事？（选填）':'从你还记得的那一刻写起……'}"></textarea>
+ <div class="bar">${wall?'<small>说明将和照片一起展示</small>':`<button type="button" class="back" id="add">${icon('photo')}添加照片</button>`}<small id="counter"></small></div>
+ ${wall?`<label class="check"><input type="checkbox" required>我有权公开分享这些照片，已征得出镜者同意，并确认在照片墙公开展示。</label><small>请避开正脸、姓名和联系方式。仅供校园复原的照片请去「建模投稿」。</small>`:'<small>匿名内容和配图对本机访客可见。请隐去姓名、正脸和联系方式。保留浏览器数据才能撤回。</small>'}
+ <div class="error" role="alert"></div><div class="bar"><small>${wall?'匿名公开 · 最多 3 张':'最多 3 张配图'}</small><button type="submit" class="main">${reply?'匿名回复':wall?'发布到照片墙':'匿名发布'}</button></div></form>`);
+ modal.scrollTop=0;
+ const form=$('#editor'),field=form.querySelector('textarea'),items=state.items||[];
+ field.value=state.text||'';
  field.oninput=()=>$('#counter').textContent=`${field.value.length} / 2000`;
- if(reply||boards[route])field.focus();
- else form.querySelector('select').focus();
+ field.oninput();
+ if(!reply)$('#changeBoard').onclick=()=>{
+  if(!busy&&!$('#add').disabled)chooseDestination(wall?'start':board.startsWith('c')?'y2026':'topics',{text:field.value,items});
+ };
+ if(!wall)field.focus();
  const paint=()=>{
   const tray=form.querySelector('.thumbs');
-  tray.innerHTML=items.map(p=>`<button type="button" aria-label="移除照片"><img src="${p.data}" alt="配图">${icon('close')}</button>`).join('');
+  tray.innerHTML=items.map((p,i)=>`<button type="button" aria-label="移除照片 ${i+1}"><img src="${p.data}" alt="配图">${icon('close')}</button>`).join('');
   [...tray.children].forEach((b,i)=>b.onclick=()=>{items.splice(i,1);paint()});
  };
+ paint();
  fileEvents(form,$('#add'),items,3,paint);
  form.onsubmit=async e=>{
   e.preventDefault();
+  if(wall&&!items.length){form.querySelector('.error').textContent='请至少选择一张照片。';return}
   if(!field.value.trim()&&!items.length){form.querySelector('.error').textContent='写几句话，或选一张照片。';field.focus();return}
-  const board=reply?route:form.querySelector('select').value;
-  await save(form,{board,parent,content:field.value,photos:items});
+  await save(form,{board,parent,content:field.value,photos:items,publicWall:wall&&form.querySelector('[type=checkbox]').checked});
  };
 }
+let wallPictures=[];
+function wallPage(notes){
+ wallPictures=[];
+ const cards=notes.map(n=>{
+  const photos=n.photos.map(p=>{
+   const index=wallPictures.push({id:p.id,caption:n.content})-1;
+   return `<button data-act="wall-view" data-id="${index}" aria-label="查看照片 ${index+1}"><img src="/api/photo/${p.id}" alt="${safe(n.content.slice(0,80)||'校园照片')}" loading="lazy" decoding="async"></button>`;
+  }).join('');
+  return `<article id="n${n.id}" class="print"><div class="prints set${n.photos.length}">${photos}</div>
+   ${n.content?`<p>${safe(n.content)}</p>`:''}<div class="meta"><time>${date.format(new Date(n.stamp))}</time>${n.mine?`<button data-act="remove" data-id="${n.id}">撤回</button>`:''}</div></article>`;
+ }).join('');
+ const post=`<button class="main" data-act="wall-post">${icon('photo')}${published?'去互动版看照片':'投稿照片'}</button>`;
+ book.innerHTML=`<div class="line"><div><h2>照片墙</h2><p class="sub">${published?'公开照片在互动版浏览和投稿。':'这里的照片公开可见。建模投稿不会出现在这里。'}</p></div>${cards?post:''}</div>
+ ${cards?`<div class="wallGrid">${cards}</div>`:`<div class="wallEmpty"><span class="polaroid" aria-hidden="true"></span><h3>${published?'翻开校园相册':'留下第一张校园照片'}</h3>${post}</div>`}`;
+}
+function viewWall(index){
+ if(!wallPictures[index])return;
+ popup('照片墙',`<div class="viewer"><img alt="校园照片"><div class="viewerBar">
+ <button class="round" aria-label="上一张" id="previous">${icon('chev')}</button>
+ <span role="status"></span><button class="round" aria-label="下一张" id="nextPhoto">${icon('chev')}</button></div><p></p></div>`,true);
+ const viewer=$('.viewer'),image=viewer.querySelector('img'),total=wallPictures.length;
+ function show(delta){
+  index=(index+delta+total)%total;
+  const photo=wallPictures[index];
+  image.src='/api/photo/'+photo.id;
+  viewer.querySelector('p').textContent=photo.caption;
+  viewer.querySelector('[role=status]').textContent=`${index+1} / ${total}`;
+ }
+ show(0);
+ $('.viewerBar').hidden=total<2;
+ $('#previous').onclick=()=>show(-1);
+ $('#nextPhoto').onclick=()=>show(1);
+ let start;
+ image.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null};
+ image.ontouchend=e=>{
+  if(!start)return;
+  const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
+  if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))show(dx<0?1:-1);
+  start=null;
+ };
+}
+modal.addEventListener('keydown',e=>{
+ if(!$('.viewer'))return;
+ if(e.key==='ArrowLeft')$('#previous').click();
+ if(e.key==='ArrowRight')$('#nextPhoto').click();
+});
 function photosPage(){
- book.innerHTML=`<div class="line"><div><h2>校园照片投稿</h2><p class="sub">用你镜头里的细节，帮我们复原新华。室内外都可以，每张照片请写清位置。</p></div></div>
+ book.innerHTML=`<div class="line"><div><h2>建模投稿</h2><p class="sub">照片仅交给校园建模者，不上照片墙。请写清每张照片的位置和朝向。</p></div></div>
  <form id="photosForm"><button type="button" class="drop">${icon('photo')}选择或拖入照片<small>JPG、PNG、WebP · 每次最多 6 张，单张 25 MB 以内</small></button>${picker}
  <div id="uploads"></div><small class="progress" role="status"></small>
  <label class="check"><input type="checkbox" required>我有权提交这些照片，同意仅用于校园建模，不公开展示。</label>
@@ -420,7 +508,7 @@ async function save(form,payload){
 }
 function removeEntry(id){
  const record=records.find(n=>n.id===id);
- const message=route==='photos'?'这一批照片和位置说明将一起删除。':record?.replies.length?'这条回忆下的回复也会一起删除。':'撤回后无法恢复。';
+ const message=route==='wall'?'本次投稿的照片和说明会一起从照片墙撤下。':route==='photos'?'这一批照片和位置说明将一起删除。':record?.replies.length?'这条回忆下的回复也会一起删除。':'撤回后无法恢复。';
  popup('确定撤回吗？',`<p>${message}</p><div class="error" role="alert"></div><div class="actions"><button data-act="close" class="pale">取消</button><button class="main" id="confirm">确认撤回</button></div>`);
  $('#confirm').onclick=async()=>{
   try{await api('notes/'+id,'DELETE');modal.close();await render(false);alertUser('已撤回')}
@@ -446,8 +534,10 @@ document.addEventListener('click',e=>{
   case 'focus':focusMode(!document.body.classList.contains('focus'));break;
   case 'retry':render();break;
   case 'close':modal.close();break;
-  case 'write':compose();break;
-  case 'reply':compose(id);break;
+  case 'write':chooseDestination();break;
+  case 'wall-post':compose(null,'wall');break;
+  case 'wall-view':viewWall(id);break;
+  case 'reply':compose(id,route);break;
   case 'remove':removeEntry(id);break;
   case 'zoom':popup(trigger.querySelector('img').alt,`<img alt="照片大图" src="/api/photo/${id}">`,true);break;
  }

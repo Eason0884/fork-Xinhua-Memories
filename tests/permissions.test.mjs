@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import sharp from 'sharp';
+import {handle} from '../server/book-service.mjs';
+let state={notes:[],rates:{},etag:0};
+const pics=new Map();
+const db={
+ async read(){return structuredClone(state)},
+ async commit(data){if(data.etag!==state.etag)return false;state={...structuredClone(data),etag:data.etag+1};return true},
+ async upload(id,data){pics.set(id,data)},
+ async discard(ids){ids.forEach(id=>pics.delete(id))},
+ async photo(id){return pics.get(id)}
+};
+const app=handle(db,'unit-test');
+function visitor(){
+ let cookie;
+ return async(path,method='GET',body,origin='https://example.com')=>{
+  const headers={cookie,origin,host:'example.com','content-type':'application/json'};
+  const req={method,headers,body,url:'/api/book?path='+path};
+  let result;
+  const res={setHeader(k,v){if(k==='Set-Cookie')cookie=v.split(';')[0]},end(data){result=Buffer.isBuffer(data)?data:JSON.parse(data)}};
+  await app(req,res);
+  return {result,status:res.statusCode||200};
+ };
+}
+const a=visitor(),b=visitor();
+const old=(await a('board/t6')).result;
+assert.equal(old.length,44);
+const note={board:'t6',content:'test'};
+const first=await Promise.all([a('notes','POST',note),b('notes','POST',note)]);
+assert.deepEqual(first.map(r=>r.status),[201,201]);
+assert.equal(state.notes.length,2);
+const parent=first[0].result.id;
+assert.equal((await b('notes/'+parent,'DELETE')).status,404);
+assert.equal((await b('notes','POST',{...note,parent})).status,201);
+assert.equal((await a('notes','POST',{...note,parent:old[0].id})).status,201);
+assert.equal((await b('notes','POST',{...note,parent:old[0].id,board:'c1'})).status,409);
+assert.equal((await b('notes','POST',note,'https://not-the-site.test')).status,403);
+assert.equal((await a('notes/'+parent,'DELETE')).status,200);
+assert.equal(state.notes.length,2);
+const sample=await sharp({create:{width:40,height:20,channels:3,background:'blue'}}).withMetadata().jpeg().toBuffer();
+const photo={data:'data:image/jpeg;base64,'+sample.toString('base64'),location:'操场'};
+const entry={board:'photos',photos:[photo],permission:true};
+assert.equal((await a('notes','POST',{...entry,permission:false})).status,400);
+assert.equal((await a('notes','POST',{...entry,photos:[{...photo,location:''}]})).status,400);
+const post=await a('notes','POST',entry);
+assert.equal(post.status,201);
+const id=(await a('board/photos')).result[0].photos[0].id;
+assert.equal((await b('board/photos')).result.length,0);
+assert.equal((await b('photo/'+id)).status,404);
+const wall={board:'wall',photos:[photo],publicWall:true,content:'校园的春天'};
+assert.equal((await b('notes','POST',{...wall,publicWall:false,permission:true})).status,400);
+assert.equal((await b('notes','POST',{...wall,photos:[]})).status,400);
+assert.equal((await b('notes','POST',{...wall,parent:post.result.id})).status,400);
+const shared=await b('notes','POST',wall);
+assert.equal(shared.status,201);
+const cards=(await a('board/wall')).result;
+assert.equal(cards.length,1);
+assert.equal(cards[0].mine,false);
+assert.equal(cards[0].content,wall.content);
+const publicId=cards[0].photos[0].id;
+assert.notEqual(publicId,id);
+assert.equal((await a('photo/'+publicId)).status,200);
+assert.equal((await a('notes/'+shared.result.id,'DELETE')).status,404);
+assert.equal((await b('notes/'+shared.result.id,'DELETE')).status,200);
+assert.equal((await a('photo/'+publicId)).status,404);
+assert.equal((await a('board/wall')).result.length,0);
+assert.equal((await a('board/photos')).result.length,1);
+assert.equal((await sharp((await a('photo/'+id)).result).metadata()).exif,undefined);
+assert.equal((await a('notes/'+post.result.id,'DELETE')).status,200);
+assert.equal(pics.size,0);
+assert.equal((await a('photo/'+id)).status,404);
+assert.equal((await a('board/photos')).result.length,0);
+console.log('PASS concurrent insert, reply, old archive, origin, owner, photos, EXIF, deletion');

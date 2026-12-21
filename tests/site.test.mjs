@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,readFile,readdir,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {build} from '../scripts/build.mjs';
+
+for(const name of ['app.js','studio/studio.js','api/book.mjs','api/studio.mjs']){
+ execFileSync(process.execPath,['--check',name]);
+}
+const archive=JSON.parse(await readFile('archive.json','utf8'));
+assert.equal(Object.keys(archive).length,32);
+for(const [key,notes] of Object.entries(archive)){
+ assert.match(key,/^(?:food|c(?:[1-9]|1[0-3])|t(?:[1-9]|1[0-8]))$/);
+ for(const n of notes)for(const item of [n,...n.replies]){
+  assert(item.id<0&&item.stamp==='archive'&&item.photos.length===0);
+ }
+}
+const tmp=await mkdtemp(join(tmpdir(),'project99-'));
+try{
+ await build(tmp);
+ const html=await readFile('index.html','utf8');
+ assert.match(html,/data-edition="archive"/);
+ assert.match(html,/id="openLive"/);
+ assert.equal(await readFile(join(tmp,'index.html'),'utf8'),html.replace('data-edition="archive"','data-edition="live"'));
+ for(const name of ['app.js','book.css'])assert.deepEqual(await readFile(join(tmp,name)),await readFile(name));
+ assert.deepEqual((await readdir(tmp)).sort(),['OFL.txt','app.js','book.css','index.html','plane.svg','serif.woff2','studio.css','studio.html','studio.js','summer.png'].sort());
+}finally{
+ await rm(tmp,{recursive:true});
+}
+console.log('PASS shared UI, archive-only data and interactive build contents');

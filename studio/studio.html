@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>照片投稿后台 · Project99</title>
+<link rel="icon" href="/plane.svg"><link rel="stylesheet" href="/studio.css"><script defer src="/studio.js"></script>
+</head>
+<body>
+<main>
+<header><a href="/"><img src="/plane.svg" alt="">Project99</a><div class="row"><a href="/" class="home">返回首页</a><button hidden id="logout">退出登录</button></div></header>
+<section id="gate">
+<h1>照片投稿后台</h1>
+<p role="status" id="message">正在检查登录状态…</p>
+<div id="login" hidden>
+<a class="btn github" id="github" href="/api/studio?op=github">使用 GitHub 登录 <span>↗</span></a>
+<p class="help">仅限站主 Foamfish01 管理建模投稿。普通访客无需登录即可投稿。</p>
+<form id="setup" hidden method="post" action="https://github.com/settings/apps/new">
+<input type="hidden" name="manifest" id="manifest">
+<p class="help">首次使用请先登录 Foamfish01，在 GitHub 创建专用的私有登录应用。无需安装到仓库或手动填写密钥。</p>
+<button type="submit" class="primary">在 GitHub 创建登录应用 ↗</button></form></div>
+</section>
+<section id="desk" hidden>
+<div class="row heading"><div><h1>校园照片</h1><p id="summary"></p></div>
+<div class="row"><button id="reload">刷新</button><button id="export">导出位置清单</button></div></div>
+<div class="panes">
+<aside><div class="filters"><input id="find" type="search" aria-label="查找地点或备注" placeholder="查找地点或备注">
+<select id="filter" aria-label="筛选状态"><option value="">全部状态</option></select></div>
+<div id="count"></div><div id="library" aria-label="投稿列表"></div></aside>
+<div id="sheet">
+<div id="empty"><img src="/plane.svg" alt=""><h2>还没有建模投稿</h2><p>同学从「照片投稿」提交后，照片会出现在这里。</p>
+<a href="/#photos" class="btn">打开投稿页</a></div>
+<form id="edit" hidden>
+<div class="row previewBar"><h2 id="name"></h2><div class="row"><button type="button" id="previous" aria-label="上一张">←</button><button type="button" id="next" aria-label="下一张">→</button></div></div>
+<button type="button" id="view" aria-label="放大照片"><img id="photo" alt="建模照片"><span>查看大图 ↗</span></button>
+<div class="row caption"><small id="details"></small><a class="download" id="download" download>下载照片 ↓</a></div>
+<div class="original"><small>投稿人原文</small><p id="location"></p></div>
+<div class="fields"><label>建模位置<input id="place" maxlength="120" placeholder="留空沿用原文"></label><label>处理状态<select id="stage"></select></label></div>
+<label>内部备注<textarea id="memo" rows="3" maxlength="1500" placeholder="记录楼层、朝向或需要核对的细节"></textarea></label>
+<div class="row end"><small id="state" role="status"></small><button type="button" id="reset">还原</button><button id="save" class="primary">保存修改</button></div>
+</form>
+</div></div>
+<p class="help">这些照片仅供校园建模。修改不会覆盖投稿原文，备注仅站主可见。投稿人仍可撤回，请同步清理已撤回的本地副本。</p>
+</section>
+</main>
+<dialog id="large" aria-label="建模照片大图"><form method="dialog"><button aria-label="关闭大图">关闭 ×</button></form><img id="full" alt="建模照片大图"></dialog>
+</body></html>

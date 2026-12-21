@@ -1,0 +1,172 @@
+import {randomBytes,createHash,createHmac} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import sharp from 'sharp';
+
+const original=JSON.parse(readFileSync('archive.json','utf8'));
+const key=()=>randomBytes(6).readUIntBE(0,6)+1;
+const sha=s=>createHash('sha256').update(s).digest('hex');
+const locationOnly='photos';
+
+class RequestError extends Error{
+ constructor(status,reason){super(reason);this.status=status}
+}
+function requireValue(ok,reason='请检查填写的内容。',status=400){
+ if(!ok)throw new RequestError(status,reason);
+}
+function text(raw,limit,required=false){
+ requireValue(typeof raw==='string'&&raw.length<=limit&&(!required||raw.trim()));
+ requireValue(!/(?:^|\D)1[3-9]\d{9}(?:\D|$)|\S+@\S+\.\w+/.test(raw),'请先去掉电话和邮箱。');
+ return raw.trim();
+}
+function identity(req,res,secret){
+ let id=req.headers.cookie?.match(/(?:^|;\s*)__Host-m99=([0-9a-f]{64})(?:;|$)/)?.[1];
+ if(!id){
+  id=randomBytes(32).toString('hex');
+  res.setHeader('Set-Cookie','__Host-m99='+id+'; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age=31536000');
+ }
+ const ip=req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'local';
+ const bucket=createHmac('sha256',secret).update(new Date().toISOString().slice(0,10)+'/'+ip.split(',')[0].trim()).digest('hex').slice(0,24);
+ return {owner:sha(id),bucket};
+}
+function present(notes,board,owner){
+ const visible=notes.filter(n=>n.board===board&&(board!==locationOnly||owner===n.owner));
+ const card=n=>({id:n.id,parent:n.parent,content:n.content,stamp:n.stamp,mine:n.owner===owner,photos:n.photos.map(({id,location})=>({id,location})),replies:[]});
+ const roots=visible.filter(n=>!n.parent).map(card).reverse();
+ const page=roots.concat(structuredClone(original[board]||[]));
+ const byId=new Map(page.map(n=>[n.id,n]));
+ for(const n of visible)if(n.parent)byId.get(n.parent)?.replies.push(card(n));
+ return page;
+}
+async function prepare(item,privateMode){
+ const location=text(item?.location??'',120,privateMode);
+ requireValue(typeof item?.data==='string'&&item.data.startsWith('data:image/jpeg;base64,'),'请选择有效的照片。');
+ try{
+  const data=Buffer.from(item.data.slice(23),'base64');
+  if(data[0]!==255||data[1]!==216)throw Error();
+  const size=privateMode?3200:2000;
+  const bytes=await sharp(data,{limitInputPixels:11500000,failOn:'error'})
+   .rotate().resize(size,size,{fit:'inside',withoutEnlargement:true}).jpeg({quality:89}).toBuffer();
+  return {id:key(),location,size:bytes.length,bytes};
+ }catch{throw new RequestError(400,'无法读取照片，请换一张图片。')}
+}
+function validate(input){
+ const board=input?.board,priv=board===locationOnly;
+ requireValue(typeof board==='string'&&(Object.hasOwn(original,board)||priv||board==='wall'));
+ const files=input.photos??[],parent=input.parent??null;
+ requireValue(Array.isArray(files)&&files.length<=(priv?6:3));
+ requireValue(!priv||(input.permission===true&&files.length>0),'请授权照片仅供建模使用。');
+ if(board==='wall'){
+  requireValue(parent===null&&files.length>0,'请至少选择一张照片。');
+  requireValue(input.publicWall===true,'请确认照片可以公开展示。');
+ }
+ requireValue(parent===null||(!priv&&Number.isSafeInteger(parent)&&parent!==0));
+ const content=text(input.content??'',2000,!files.length);
+ return {board,parent,content,files,priv};
+}
+function approve(data,n,bucket){
+ const now=Date.now();
+ for(const k of Object.keys(data.rates))if(now-data.rates[k].start>600000)delete data.rates[k];
+ const rate=data.rates[bucket]??={start:now,n:0};
+ requireValue(++rate.n<=24,'提交较多，请过几分钟再试。',429);
+ if(n.parent){
+  const rows=n.parent<0?original[n.board]:data.notes;
+  requireValue(rows.some(r=>r.id===n.parent&&!r.parent&&(n.parent<0||n.board===r.board)),'原留言已撤回。',409);
+ }
+ const recent=data.notes.filter(r=>now-Date.parse(r.stamp)<60000&&r.owner===n.owner);
+ requireValue(recent.length<8,'一分钟内发布较多，请稍后再试。',429);
+ const used=data.notes.concat(n).reduce((sum,r)=>sum+r.photos.reduce((a,p)=>a+p.size,0),0);
+ requireValue(used<650_000_000&&data.notes.length<3000&&Buffer.byteLength(JSON.stringify(data.notes))<2_500_000,'存储空间已满，请联系维护者。',507);
+}
+async function create(db,input,{owner,bucket}){
+ const {board,parent,content,files,priv}=validate(input);
+ const note={id:key(),owner,board,parent,content,stamp:new Date().toISOString(),photos:[]};
+ const pictures=[];
+ let data=await db.read();
+ approve(structuredClone(data),note,bucket);
+ for(const file of files){
+  const {bytes,...meta}=await prepare(file,priv);
+  pictures.push({id:meta.id,bytes});
+  note.photos.push(meta);
+ }
+ const uploaded=[];
+ let uncertain=false;
+ try{
+  for(let attempt=0;attempt<4;attempt++){
+   if(attempt)data=await db.read();
+   approve(data,note,bucket);
+   if(attempt===0)for(const {id,bytes} of pictures){await db.upload(id,bytes);uploaded.push(id)}
+   data.notes.push(note);
+   uncertain=true;
+   if(await db.commit(data))return {id:note.id};
+   uncertain=false;
+  }
+  throw new RequestError(409,'刚好有其他同学在提交，请重试。');
+ }catch(error){
+  // An interrupted response may have committed; never remove its photos blindly.
+  if(!uncertain&&uploaded.length)await db.discard(uploaded);
+  throw error;
+ }
+}
+async function remove(db,id,owner){
+ for(let attempt=0;attempt<4;attempt++){
+  const data=await db.read();
+  const target=data.notes.find(n=>n.id===id&&n.owner===owner);
+  requireValue(target,'找不到可撤回的内容。',404);
+  const dropped=data.notes.filter(n=>n.id===id||n.parent===id);
+  data.notes=data.notes.filter(n=>n.id!==id&&n.parent!==id);
+  if(await db.commit(data)){
+   const ids=dropped.flatMap(n=>n.photos.map(p=>p.id));
+   if(ids.length)await db.discard(ids);
+   return {ok:true};
+  }
+ }
+ throw new RequestError(409,'有新的留言，请重试。');
+}
+export function handle(db,secret){
+ return async(req,res)=>{
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+  const send=(data,status=200)=>{res.statusCode=status;res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(data))};
+  try{
+   requireValue(secret,'投稿服务未连接。',503);
+   const path=new URL(req.url,'https://localhost').searchParams.get('path')||'';
+   const {method,headers}=req;
+   if(method!=='GET'){
+    requireValue(headers.origin==='https://'+headers.host,'请从本站提交。',403);
+    requireValue(!headers['sec-fetch-site']||headers['sec-fetch-site']==='same-origin','请从本站提交。',403);
+   }
+   const user=identity(req,res,secret);
+   if(method==='POST'&&path==='notes'){
+    requireValue(headers['content-type']?.split(';')[0]==='application/json');
+    requireValue(Number(headers['content-length']||0)<4200000,'请分批提交照片。',413);
+    return send(await create(db,req.body,user),201);
+   }
+   if(method==='DELETE'&&/^notes\/[1-9]\d{0,14}$/.test(path))return send(await remove(db,Number(path.slice(6)),user.owner));
+   requireValue(method==='GET','请求无效。',405);
+   const {notes}=await db.read();
+   if(path==='counts'){
+    const counts=Object.fromEntries(Object.entries(original).map(([b,items])=>[b,items.length]));
+    for(const n of notes)if(!n.parent&&Object.hasOwn(counts,n.board))counts[n.board]++;
+    return send(counts);
+   }
+   if(path.startsWith('board/')){
+    const b=path.slice(6);
+    requireValue(b===locationOnly||b==='wall'||Object.hasOwn(original,b));
+    return send(present(notes,b,user.owner));
+   }
+   if(/^photo\/[1-9]\d{0,14}$/.test(path)){
+    const id=Number(path.slice(6));
+    const visible=notes.some(n=>(n.board!==locationOnly||n.owner===user.owner)&&n.photos.some(p=>p.id===id));
+    if(visible){
+     const bytes=await db.photo(id);
+     if(bytes){res.setHeader('Content-Type','image/jpeg');return res.end(bytes)}
+    }
+   }
+   return send({error:'找不到这条记录。'},404);
+  }catch(e){
+   if(e instanceof RequestError)return send({error:e.message},e.status);
+   console.error('Memory service operation failed',e?.name,e?.code||'');
+   return send({error:'云端暂时无法读写，请稍后再试。'},503);
+  }
+ };
+}

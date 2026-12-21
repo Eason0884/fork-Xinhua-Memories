@@ -1,0 +1,60 @@
+{
+  "regions": [
+    "hkg1"
+  ],
+  "functions": {
+    "api/studio.mjs": {
+      "maxDuration": 45
+    },
+    "api/book.mjs": {
+      "maxDuration": 45,
+      "includeFiles": "archive.json"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/studio",
+      "destination": "/studio.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/studio",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://github.com; object-src 'none'"
+        }
+      ]
+    }
+  ],
+  "buildCommand": "npm test && npm run build",
+  "outputDirectory": "dist",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  }
+}

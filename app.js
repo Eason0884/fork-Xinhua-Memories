@@ -27,7 +27,19 @@ const prompts = [
 const classes = Array.from({length:13},(_,i)=>[`${i+1} 班`,`2026 届 ${i+1} 班，给那间熟悉的教室留句话吧。`]);
 const boards = Object.fromEntries([prompts,classes].flatMap((group,k)=>group.map(([name,hint],i)=>[`${k?'c':'t'}${i+1}`,{name,hint}])));
 boards.food={name:'食堂最好吃的饭',hint:'从文档开头的食堂专题，找找那一口熟悉的味道。'};
-const published=document.documentElement.hasAttribute('data-archive');
+// GitHub Pages serves the archive by default. Only the other two builds opt in.
+const mode=document.documentElement.dataset.edition;
+const local=mode==='local';
+const published=!local&&mode!=='live';
+const apiPath=path=>local?'/api/'+path:'/api/book?path='+encodeURIComponent(path);
+if(!published){
+ const write=document.createElement('button');
+ write.className='glass write';
+ write.dataset.act='write';
+ write.setAttribute('aria-label','写回忆');
+ write.append($('#openLive svg'),'写回忆');
+ $('#openLive').replaceWith(write);
+}
 let archive;
 async function readArchive(path){
  if(!archive){
@@ -82,9 +94,10 @@ async function api(url,method='GET',payload){
  if(published)return readArchive(url);
  let res;
  try {
-  res=await fetch('/api/'+url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
- } catch {throw Error('未连接到本机服务，请检查后重试')}
- const data=await res.json();
+  res=await fetch(apiPath(url),{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ } catch {throw Error('无法连接到回忆录，请检查网络后重试。')}
+ if(res.status===413)throw Error('这组照片太大，请分批提交。');
+ const data=await res.json().catch(()=>{throw Error('服务器暂时未响应，请重试。')});
  if(!res.ok)throw Error(data.error||'暂时无法完成，请重试');
  return data;
 }
@@ -233,7 +246,7 @@ function directory(isClass,counts){
 }
 const date = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'short'});
 function entry(n){
- const photos=n.photos.map(p=>`<figure><button data-act="zoom" data-id="${p.id}" aria-label="查看大图"><img loading="lazy" src="/api/photo/${p.id}" alt="${safe(p.location||'回忆配图')}"></button><figcaption>${safe(p.location)}</figcaption></figure>`).join('');
+ const photos=n.photos.map(p=>`<figure><button data-act="zoom" data-id="${p.id}" aria-label="查看大图"><img loading="lazy" src="${apiPath('photo/'+p.id)}" alt="${safe(p.location||'回忆配图')}"></button><figcaption>${safe(p.location)}</figcaption></figure>`).join('');
  const isPrivate=route==='photos';
  return `<article class="entry" id="n${n.id}"><div class="meta"><strong>${isPrivate?'仅供建模':n.mine?'匿名 · 我':'匿名'}</strong><time>${n.stamp==='archive'?'原文档':date.format(new Date(n.stamp))}</time>
  ${n.mine?`<button data-act="remove" data-id="${n.id}">撤回</button>`:''}
@@ -308,6 +321,31 @@ async function render(reset=true,next=location.hash.slice(1)){
  }catch(e){
   if(generation===current)book.innerHTML=`<p>${safe(e.message)}</p><button class="pale" data-act="retry">重新加载</button>`;
  }
+}
+async function fitBatch(files){
+ if(!files.length)return files;
+ const max=3880000;
+ if(files.reduce((s,p)=>s+p.data.length,0)<=max)return files;
+ const out=[];
+ for(const photo of files){
+  const bytes=Uint8Array.from(atob(photo.data.split(',')[1]),c=>c.charCodeAt(0));
+  const bitmap=await createImageBitmap(new Blob([bytes],{type:'image/jpeg'}));
+  const canvas=document.createElement('canvas');
+  let data;
+  try{
+   for(let step=0;step<9;step++){
+    const scale=.87**step;
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+    data=canvas.toDataURL('image/jpeg',Math.max(.76,.88-step*.025));
+    if(data.length<=max/files.length)break;
+   }
+  }finally{bitmap.close()}
+  if(data.length>max/files.length)throw Error('这组照片太大，请分批提交。');
+  out.push({...photo,data});
+ }
+ return out;
 }
 async function convert(files,limit,existing){
  if(existing+files.length>limit)throw Error(`每次最多选择 ${limit} 张`);
@@ -388,7 +426,7 @@ function compose(parent,board,state={}){
  ${picker}<div class="thumbs"></div><small class="progress" role="status"></small>
  <textarea maxlength="2000" aria-label="${wall?'照片说明':'正文'}" placeholder="${reply?'想接着说些什么？':wall?'照片拍在哪里？有什么故事？（选填）':'从你还记得的那一刻写起……'}"></textarea>
  <div class="bar">${wall?'<small>说明将和照片一起展示</small>':`<button type="button" class="back" id="add">${icon('photo')}添加照片</button>`}<small id="counter"></small></div>
- ${wall?`<label class="check"><input type="checkbox" required>我有权公开分享这些照片，已征得出镜者同意，并确认在照片墙公开展示。</label><small>请避开正脸、姓名和联系方式。仅供校园复原的照片请去「建模投稿」。</small>`:'<small>匿名内容和配图对本机访客可见。请隐去姓名、正脸和联系方式。保留浏览器数据才能撤回。</small>'}
+ ${wall?`<label class="check"><input type="checkbox" required>我有权公开分享这些照片，已征得出镜者同意，并确认在照片墙公开展示。</label><small>请避开正脸、姓名和联系方式。仅供校园复原的照片请去「建模投稿」。</small>`:local?'<small>内容仅对本机访客可见，请勿填写个人信息。</small>':'<small>文字和配图将匿名公开。请隐去真实姓名、正脸及联系方式，确认有权分享。保留浏览器数据才能撤回。</small>'}
  <div class="error" role="alert"></div><div class="bar"><small>${wall?'匿名公开 · 最多 3 张':'最多 3 张配图'}</small><button type="submit" class="main">${reply?'匿名回复':wall?'发布到照片墙':'匿名发布'}</button></div></form>`);
  modal.scrollTop=0;
  const form=$('#editor'),field=form.querySelector('textarea'),items=state.items||[];
@@ -419,7 +457,7 @@ function wallPage(notes){
  const cards=notes.map(n=>{
   const photos=n.photos.map(p=>{
    const index=wallPictures.push({id:p.id,caption:n.content})-1;
-   return `<button data-act="wall-view" data-id="${index}" aria-label="查看照片 ${index+1}"><img src="/api/photo/${p.id}" alt="${safe(n.content.slice(0,80)||'校园照片')}" loading="lazy" decoding="async"></button>`;
+   return `<button data-act="wall-view" data-id="${index}" aria-label="查看照片 ${index+1}"><img src="${apiPath('photo/'+p.id)}" alt="${safe(n.content.slice(0,80)||'校园照片')}" loading="lazy" decoding="async"></button>`;
   }).join('');
   return `<article id="n${n.id}" class="print"><div class="prints set${n.photos.length}">${photos}</div>
    ${n.content?`<p>${safe(n.content)}</p>`:''}<div class="meta"><time>${date.format(new Date(n.stamp))}</time>${n.mine?`<button data-act="remove" data-id="${n.id}">撤回</button>`:''}</div></article>`;
@@ -437,7 +475,7 @@ function viewWall(index){
  function show(delta){
   index=(index+delta+total)%total;
   const photo=wallPictures[index];
-  image.src='/api/photo/'+photo.id;
+  image.src=apiPath('photo/'+photo.id);
   viewer.querySelector('p').textContent=photo.caption;
   viewer.querySelector('[role=status]').textContent=`${index+1} / ${total}`;
  }
@@ -467,7 +505,7 @@ function photosPage(){
  <div class="bar"><small>请避开正脸、证件、联系方式和敏感区域。</small><button type="submit" class="main">匿名提交</button></div>
  <div class="error" role="alert"></div></form>
  <h3 class="mine">我的投稿</h3>
- <p class="sub">仅当前浏览器可查看和撤回。清除浏览器数据会丢失撤回权限。</p>
+ <p class="sub">${local?'照片仅保存在本机。':'照片仅供建模者使用。'}你可在当前浏览器查看和撤回，清除浏览器数据后将失去撤回权限。</p>
  <div id="submitted">${records.map(entry).join('')||'<p class="sub">还没有提交过照片。</p>'}</div>`;
  const form=$('#photosForm'),uploads=$('#uploads');
  const paint=()=>{
@@ -494,7 +532,8 @@ async function save(form,payload){
  button.textContent='正在保存…';
  button.disabled=true;
  try{
-  const {id}=await api('notes','POST',payload);
+  const photos=local?payload.photos:await fitBatch(payload.photos);
+  const {id}=await api('notes','POST',{...payload,photos});
   if(payload.board==='photos')submissions=[];
   modal.close();
   if(route!==payload.board)location.hash=payload.board;
@@ -529,7 +568,7 @@ document.addEventListener('click',e=>{
  const id=Number(trigger.dataset.id);
  switch(trigger.dataset.act){
   case 'about':
-   popup(title,`<p>天津市新华中学 2026 届的非官方回忆录。收录同学们共同写下的 18 个话题、食堂专题和 13 个班的文字记录。部分姓名和联系方式已做隐去处理。</p><p>${published?'这是公开阅读版，草稿仅保存在当前浏览器，暂不接收新投稿。':'本机体验版。回忆和回复保存在这台电脑上，照片投稿单独交给建模者。'}请只分享自己的故事，替同学保管好隐私。</p><small>由 <a href="https://github.com/Foamfish01" target="_blank" rel="noopener noreferrer">Foamfish01</a> 创建。封面基于 <a href="https://github.com/Foamfish01/Xinhua-Rebuild" target="_blank" rel="noopener noreferrer">Xinhua-Rebuild</a> 的新华楼模型创作，采用 AI 绘制，按 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> 分享。</small>`);
+   popup(title,`<p>天津市新华中学 2026 届的非官方回忆录。收录同学们共同写下的 18 个话题、食堂专题和 13 个班的文字记录。部分姓名和联系方式已做隐去处理。</p><p>${published?'这是公开阅读版，草稿仅保存在当前浏览器，暂不接收新投稿。':local?'本机体验版，投稿仅保存在本机。':'新留言和回复对访客公开，照片投稿单独交给建模者。'}请只分享自己的故事，替同学保管好隐私。</p><small>由 <a href="https://github.com/Foamfish01" target="_blank" rel="noopener noreferrer">Foamfish01</a> 创建。封面基于 <a href="https://github.com/Foamfish01/Xinhua-Rebuild" target="_blank" rel="noopener noreferrer">Xinhua-Rebuild</a> 的新华楼模型创作，采用 AI 绘制，按 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> 分享。</small>`);
    break;
   case 'focus':focusMode(!document.body.classList.contains('focus'));break;
   case 'retry':render();break;
@@ -539,7 +578,7 @@ document.addEventListener('click',e=>{
   case 'wall-view':viewWall(id);break;
   case 'reply':compose(id,route);break;
   case 'remove':removeEntry(id);break;
-  case 'zoom':popup(trigger.querySelector('img').alt,`<img alt="照片大图" src="/api/photo/${id}">`,true);break;
+  case 'zoom':popup(trigger.querySelector('img').alt,`<img alt="照片大图" src="${apiPath('photo/'+id)}">`,true);break;
  }
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')focusMode(false)});

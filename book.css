@@ -17,7 +17,7 @@ svg{display:block;flex:none;width:20px;height:20px;fill:none;stroke:currentColor
 #view:after{content:"";background:linear-gradient(90deg,#031e38a1,transparent 59%),linear-gradient(0deg,#091b356b,transparent 24%,transparent 80%,#061d3e47);transition:opacity .6s}
 #light i{position:absolute;border-radius:100%;background:#fffad3;box-shadow:0 0 6px 2px #ffdc669c;animation:drift 12s ease-in-out infinite alternate}
 @keyframes drift{0%{opacity:0;transform:translate(-12px,60px)}50%{opacity:.86}100%{opacity:0;transform:translate(28px,-45px)}}
-header,footer,.line,.actions,.footTools,.place,.meta,.row,.bar{display:flex;align-items:center}
+header,footer,.line,.actions,.footTools,.meta,.row,.bar{display:flex;align-items:center}
 header,footer,.line,.bar{justify-content:space-between;gap:16px}
 header,footer{position:absolute;left:var(--edge);right:var(--edge);transition:opacity .45s}
 header{top:clamp(24px,4.6vh,68px);z-index:3;height:54px}
@@ -41,15 +41,16 @@ h1 svg{position:absolute;left:-.06em;width:106%;height:15%;bottom:-.19em;color:#
 @keyframes stroke{from{stroke-dashoffset:225}}
 .enter{margin-top:clamp(32px,5.8vh,74px);height:56px;padding:0 26px 0 30px;font-size:16px;gap:25px;background-color:#e0f8ff1f;animation:page .9s .19s var(--ease) backwards}
 .enter svg{width:23px;height:23px;transition:transform .4s var(--spring)}
-footer{bottom:clamp(26px,5.1vh,80px)}
-.place{font-size:14px;letter-spacing:.1em;text-shadow:0 2px 6px #061f39;gap:10px}
-.place span{width:1px;height:12px;margin:0 3px;background:#ffffff94}
+footer{bottom:clamp(26px,5.1vh,80px);justify-content:flex-end}
+.credit{position:absolute;left:50%;transform:translateX(-50%);font-size:14px;letter-spacing:.035em;white-space:nowrap;color:#fff;text-shadow:0 1px 4px #061f39,0 1px 12px #061f39aa;transition:opacity .45s}
+.credit a{font-weight:600;padding:6px 0;text-underline-offset:4px}
+.credit a:hover,.credit a:focus-visible{text-decoration:underline}
 .footTools{gap:12px}
 .tour,.circle{height:45px;font-size:14px;background-color:#15294361}
 .tour{padding:0 17px}
 .out{transform:rotate(-45deg);width:15px}
 .circle{width:45px;border-radius:50%}
-.focus header,.focus .headline,.focus .tour,.focus .place{opacity:0;pointer-events:none}
+.focus header,.focus .headline,.focus .tour,.focus .credit{opacity:0;pointer-events:none}
 .focus #view:after{opacity:0}
 .inside #view img{scale:1.07;filter:blur(9px)}
 .inside header{position:relative;width:calc(100% - var(--edge)*2);right:auto}
@@ -168,10 +169,8 @@ dialog.zoom{background:none;border:0;box-shadow:none;width:fit-content;max-width
  .headline{left:8%;top:51%}
  h1{font-size:clamp(40px,min(11vw,7.6vh),64px);line-height:1.51;letter-spacing:.055em}
  .enter{height:49px;font-size:14px;padding:0 22px;margin-top:32px;gap:18px}
- footer{bottom:max(25px,env(safe-area-inset-bottom));gap:5px}
- .place{font-size:12px;letter-spacing:0;gap:5px}
- .place svg{width:16px}
- .place span{margin:0 1px}
+ footer{bottom:max(13px,env(safe-area-inset-bottom));gap:5px}
+ .credit{font-size:12px;letter-spacing:.02em}
  .tour,.circle{height:39px;font-size:12px;gap:5px}
  .tour{padding:0 12px}
  .out{display:none}
@@ -199,9 +198,12 @@ dialog.zoom{background:none;border:0;box-shadow:none;width:fit-content;max-width
  .classes .row svg{display:none}
  .entry p{font-size:15px}
 }
-@media(max-width:365px){.place{font-size:11px;gap:3px}.place svg{display:none}.tour{padding:0 9px}}
+@media(max-width:680px){
+ footer{flex-direction:column-reverse;gap:9px}
+ .credit{position:static;transform:none}
+}
 @media(max-height:550px) and (orientation:landscape){
- #home{min-height:340px}
+ #home{min-height:320px}
  header{top:12px}
  #logo{font-size:0}
  nav.glass{top:0;width:min(58vw,400px);justify-content:space-between}

@@ -313,7 +313,7 @@ function removeEntry(id){
 }
 function focusMode(on){
  document.body.classList.toggle('focus',on);
- for(const el of $$('header,.headline,.tour,.place'))el.inert=on;
+ for(const el of $$('header,.headline,.tour,.credit'))el.inert=on;
  const btn=$('[data-act=focus]');
  btn.innerHTML=icon(on?'exit':'expand');
  btn.title=on?'返回封面':'只看风景';

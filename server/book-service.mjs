@@ -160,7 +160,8 @@ export function handle(db,secret,studioKey){
     const id=Number(path.slice(6));
     const visible=notes.some(n=>(n.board!==locationOnly||n.owner===user.owner)&&n.photos.some(p=>p.id===id));
     if(visible){
-     const bytes=await db.photo(id);
+     const thumb=new URL(req.url,'https://localhost').searchParams.has('thumb');
+     const bytes=await db.photo(id,thumb);
      if(bytes){res.setHeader('Content-Type','image/jpeg');return res.end(bytes)}
     }
    }

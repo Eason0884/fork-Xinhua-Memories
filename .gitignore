@@ -8,6 +8,7 @@ dist/
 *.key
 *.pfx
 *.p12
+auth.json
 *.local
 .DS_Store
 # Private records and exports

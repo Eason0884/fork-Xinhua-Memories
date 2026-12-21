@@ -105,7 +105,7 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
     const data=await db.read();
     if(op==='photo')byId(data,id);
     else check(data.notes.some(n=>n.photos.some(p=>p.id===id)),404,'照片已撤回或暂时不可用。');
-    const bytes=await db.photo(id);
+    const bytes=await db.photo(id,params.has('thumb'));
     check(bytes,404,'照片已撤回或暂时不可用。');
     res.setHeader('Content-Type','image/jpeg');
     res.setHeader('Content-Disposition',(params.has('download')?'attachment':'inline')+'; filename="xinhua-'+id+'.jpg"');

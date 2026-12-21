@@ -33,6 +33,7 @@ const local=mode==='local';
 const published=!local&&mode!=='live';
 const auditNotice=mode==='live'?'<small class="auditNotice">为处理违规投稿，站主可按匿名浏览器编号查看投稿，并在提交后 7 天内查看加密保存的 IP。编号和 IP 均不公开，撤回后不再显示。</small>':'';
 const apiPath=path=>local?'/api/'+path:'/api/book?path='+encodeURIComponent(path);
+const previewPath=id=>apiPath('photo/'+id)+(mode==='live'?'&thumb=1':'');
 if(!published){
  const write=document.createElement('button');
  write.className='glass write';
@@ -247,7 +248,7 @@ function directory(isClass,counts){
 }
 const date = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'short'});
 function entry(n){
- const photos=n.photos.map(p=>`<figure><button data-act="zoom" data-id="${p.id}" aria-label="查看大图"><img loading="lazy" src="${apiPath('photo/'+p.id)}" alt="${safe(p.location||'回忆配图')}"></button><figcaption>${safe(p.location)}</figcaption></figure>`).join('');
+ const photos=n.photos.map(p=>`<figure><button data-act="zoom" data-id="${p.id}" aria-label="查看大图"><img loading="lazy" src="${previewPath(p.id)}" alt="${safe(p.location||'回忆配图')}"></button><figcaption>${safe(p.location)}</figcaption></figure>`).join('');
  const isPrivate=route==='photos';
  return `<article class="entry" id="n${n.id}"><div class="meta"><strong>${isPrivate?'仅供建模':n.mine?'匿名 · 我':'匿名'}</strong><time>${n.stamp==='archive'?'原文档':date.format(new Date(n.stamp))}</time>
  ${n.mine?`<button data-act="remove" data-id="${n.id}">撤回</button>`:''}
@@ -320,6 +321,12 @@ async function render(reset=true,next=location.hash.slice(1)){
   if(route==='wall')wallPage(records);
   else if(route==='photos')published?photoGuide():photosPage();
   else thread();
+  if(mode==='live'){
+   const notice=document.createElement('p');
+   notice.className='sub';
+   notice.textContent='网站已换用新存储。原共享文档仍可阅读，切换前的网站投稿和照片暂时无法显示。';
+   (book.querySelector('.line')||book.firstElementChild)?.after(notice);
+  }
  }catch(e){
   if(generation===current)book.innerHTML=`<p>${safe(e.message)}</p><button class="pale" data-act="retry">重新加载</button>`;
  }
@@ -460,7 +467,7 @@ function wallPage(notes){
  const cards=notes.map(n=>{
   const photos=n.photos.map(p=>{
    const index=wallPictures.push({id:p.id,caption:n.content})-1;
-   return `<button data-act="wall-view" data-id="${index}" aria-label="查看照片 ${index+1}"><img src="${apiPath('photo/'+p.id)}" alt="${safe(n.content.slice(0,80)||'校园照片')}" loading="lazy" decoding="async"></button>`;
+   return `<button data-act="wall-view" data-id="${index}" aria-label="查看照片 ${index+1}"><img src="${previewPath(p.id)}" alt="${safe(n.content.slice(0,80)||'校园照片')}" loading="lazy" decoding="async"></button>`;
   }).join('');
   return `<article id="n${n.id}" class="print"><div class="prints set${n.photos.length}">${photos}</div>
    ${n.content?`<p>${safe(n.content)}</p>`:''}<div class="meta"><time>${date.format(new Date(n.stamp))}</time>${n.mine?`<button data-act="remove" data-id="${n.id}">撤回</button>`:''}</div></article>`;

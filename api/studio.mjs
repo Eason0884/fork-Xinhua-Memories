@@ -1,2 +1,3 @@
 import {makeStudio} from '../server/studio-service.mjs';
-export default makeStudio();
+import {activeCloud} from '../server/unicloud.mjs';
+export default makeStudio(activeCloud()??{});

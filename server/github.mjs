@@ -71,7 +71,7 @@ export function githubFlow(secret,{config=store,request=github,clock=Date.now}={
     guard(!cipher,'configured');
     const {state}=start(res,'setup');
     send({action:'https://github.com/settings/apps/new?state='+state,manifest:{
-     name:'Xinhua Memories Foamfish01',url:base+'/',redirect_url:callback,callback_urls:[callback],
+     name:'Project99 Studio Foamfish01',url:base+'/',redirect_url:callback,callback_urls:[callback],
      hook_attributes:{url:base+'/api/studio?op=disabled',active:false},public:false,
      description:'Sign in to the private Xinhua Memories photo studio as Foamfish01.',
      default_permissions:{},default_events:[],request_oauth_on_install:false

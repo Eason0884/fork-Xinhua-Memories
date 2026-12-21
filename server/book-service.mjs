@@ -150,7 +150,15 @@ export function handle(db,secret,studioKey){
    }
    if(method==='DELETE'&&/^notes\/[1-9]\d{0,14}$/.test(path))return send(await remove(db,Number(path.slice(6)),user.owner));
    requireValue(method==='GET','请求无效。',405);
-   const {notes}=await db.read();
+   let notes;
+   try{({notes}=await db.read())}
+   catch(error){
+    // Public archival sections remain readable. Never treat unavailable photos as empty.
+    if(path!=='counts'&&!(path.startsWith('board/')&&Object.hasOwn(original,path.slice(6))))throw error;
+    console.error('Archive fallback',error?.code||'cloud');
+    res.setHeader('X-Project99-Archive','1');
+    notes=[];
+   }
    if(path==='counts'){
     const counts=Object.fromEntries(Object.entries(original).map(([b,items])=>[b,items.length]));
     for(const n of notes)if(!n.parent&&Object.hasOwn(counts,n.board))counts[n.board]++;

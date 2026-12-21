@@ -166,6 +166,8 @@ assert.equal((await run('manifest')).status,401);
 assert.equal((await run('login',{password},'','https://example.org')).status,403);
 assert.equal((await run('login',{password})).status,200);
 const originalSession=cookie;
+assert.equal((await run('shell',undefined,'')).status,401);
+assert.deepEqual((await run('shell')).output,{ok:true});
 assert.equal((await run('activity',{})).status,200);
 assert.equal((await run('list',undefined,cookie+'1')).status,401);
 assert.equal((await run('logout',{})).status,200);

@@ -5,28 +5,59 @@ import sharp from 'sharp';
 import {request as httpsRequest,Agent} from 'node:https';
 import {lookup} from 'node:dns/promises';
 
-const agent=new Agent({keepAlive:true,maxSockets:20,maxFreeSockets:4});
-// Use direct HTTPS and normal certificate verification. Never follow a redirect
-// carrying the signed request. Only report transport categories in diagnostics.
-async function transport(url,options){
+import {connect as tlsConnect} from 'node:tls';
+
+// Race only the connection setup. No HTTP payload is sent on the losing sockets.
+export function openChannel(options,complete,dial=tlsConnect,stagger=260){
+ const {addresses,host}=options;
+ const sockets=new Set(),timers=[];
+ let done=false,failed=0;
+ function finish(error,socket){
+  if(done)return;
+  done=true;
+  for(const timer of timers)clearTimeout(timer);
+  for(const candidate of sockets)if(candidate!==socket)candidate.destroy();
+  complete(error,socket);
+ }
+ function start(index){
+  if(done)return;
+  const socket=dial({host:addresses[index%addresses.length].address,port:options.port||443,
+   family:4,servername:host,rejectUnauthorized:true});
+  sockets.add(socket);
+  socket.once('error',error=>{
+   sockets.delete(socket);
+   if(++failed===3)finish(error);
+  });
+  socket.once('secureConnect',()=>finish(null,socket));
+ }
+ for(let i=1;i<3;i++)timers.push(setTimeout(()=>start(i),i*stagger));
+ timers.push(setTimeout(()=>finish(Object.assign(Error('Cloud connection timeout'),{code:'ETIMEDOUT'})),2600));
+ start(0);
+}
+class DirectAgent extends Agent{
+ createConnection(options,callback){openChannel(options,callback)}
+}
+const agent=new DirectAgent({keepAlive:true,maxSockets:20,maxFreeSockets:4});
+export async function transport(url,options){
  const host=new URL(url).hostname;
  const addresses=await lookup(host,{family:4,all:true});
- return tryAddresses(addresses,options.retryRead,options.signal,address=>send(url,options,address));
+ if(!addresses.length)throw Error('No cloud addresses');
+ return tryAddresses(addresses,options.retryRead,options.signal,()=>send(url,options,addresses));
 }
 export async function tryAddresses(addresses,retryRead,signal,attempt){
- // Rotate through the provider's DNS answers, keeping TLS bound to the original hostname.
- for(let i=0;i<3;i++){
+ // Only retry a read or a failure before the HTTP request was sent.
+ for(let i=0;i<2;i++){
   signal.throwIfAborted();
   try{return await attempt(addresses[i%addresses.length].address)}
   catch(error){
-   if(i===2||(!error.beforeSend&&!retryRead)||!['ETIMEDOUT','ECONNRESET','ECONNREFUSED','ENETUNREACH','EHOSTUNREACH'].includes(error.code))throw error;
+   if(i===1||(!error.beforeSend&&!retryRead)||!['ETIMEDOUT','ECONNRESET','ECONNREFUSED','ENETUNREACH','EHOSTUNREACH'].includes(error.code))throw error;
   }
  }
 }
-function send(url,options,address){
+function send(url,options,addresses){
  return new Promise((resolve,reject)=>{
   let sent=false;
-  const req=httpsRequest(url,{agent,family:4,lookup:(_host,_opts,cb)=>cb(null,address,4),method:options.method||'GET',headers:options.headers,signal:options.signal},res=>{
+  const req=httpsRequest(url,{agent,addresses,method:options.method||'GET',headers:options.headers,signal:options.signal},res=>{
    clearTimeout(timer);
    const parts=[];
    let size=0;
@@ -46,7 +77,7 @@ function send(url,options,address){
    reject(Object.assign(Error('Cloud transport failed'),{code:type,beforeSend:!sent}));
   });
   const expire=()=>req.destroy(Object.assign(Error('Cloud connection timeout'),{code:'ETIMEDOUT'}));
-  let timer=setTimeout(expire,2100);
+  let timer=setTimeout(expire,3100);
   req.once('close',()=>clearTimeout(timer));
   req.once('socket',socket=>{
    const transmit=()=>{
@@ -131,7 +162,7 @@ export function connectCloud(config,master,request=transport){
    if(ref.missing)return null;
    const url=new URL(ref.url);
    need(url.protocol==='https:'&&!url.username&&!url.password);
-   const res=await request(url,{redirect:'error',signal:AbortSignal.timeout(15000),cache:'no-store'});
+   const res=await request(url,{redirect:'error',retryRead:true,signal:AbortSignal.timeout(15000),cache:'no-store'});
    need(res.ok);
    return open(thumb?key+'/thumb':key,Buffer.from(await res.arrayBuffer()));
   },

@@ -66,6 +66,7 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
     check(method==='POST'&&headers.origin==='https://'+host&&(!headers['sec-fetch-site']||headers['sec-fetch-site']==='same-origin'),403,'请求来源无效。');
     check(headers['content-type']?.split(';')[0]==='application/json'&&Number(headers['content-length']||0)<16384);
    }
+   let snapshot;
    if(passwords){
     if(op==='login'&&method==='POST')return await passwords.login(req,res,send,time,setCookie);
     const token=passwords.verify(headers.cookie,time);
@@ -78,7 +79,13 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
      return send({ok:true});
     }
     check(token,401,'请输入管理密码。');
-    check(!(await auth.read()).list.some(s=>s.revoked===token.revoked),401,'登录已失效，请重新登录。');
+    // A signed cookie may open the shell. No data leaves until revocation is checked.
+    if(op==='shell'&&method==='GET')return send({ok:true});
+    const reading=(method==='GET'&&['list','usage','photo','activityPhoto'].includes(op))||
+     (method==='POST'&&['activity','address'].includes(op));
+    const [sessions,data]=await Promise.all([auth.read(),reading?db.read():null]);
+    check(!sessions.list.some(s=>s.revoked===token.revoked),401,'登录已失效，请重新登录。');
+    snapshot=data;
    }else{
    if(await oauth(req,res,send,async state=>{
     const token=randomBytes(32).toString('hex');
@@ -101,11 +108,11 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
    check(raw&&(await auth.read()).list.some(s=>s.expires>time&&s.session===idHash),401,'请先登录投稿后台。');
    }
    if(op==='list'&&method==='GET'){
-    const data=await db.read();
+    const data=(snapshot??await db.read());
     const items=pictures(data).map(brief).sort((a,b)=>b.stamp.localeCompare(a.stamp));
     return send({items,usage:usage(data,now())});
    }
-   if(op==='usage'&&method==='GET')return send(usage(await db.read(),now()));
+   if(op==='usage'&&method==='GET')return send(usage((snapshot??await db.read()),now()));
    if(op==='plan'&&method==='POST'){
     const plan=parsePlan(body||{},now());
     check(plan,400,'请检查到期日及套餐额度。填写已用流量时也要填写流量额度。');
@@ -120,18 +127,18 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
     const {kind='',day='',query='',page=0}=body||{};
     check(['','note','reply','wall','photos'].includes(kind)&&typeof day==='string'&&(!day||/^\d{4}-\d\d-\d\d$/.test(day)));
     check(typeof query==='string'&&query.length<=100&&Number.isSafeInteger(page)&&page>=0&&page<3000);
-    return send(activityPage((await db.read()).notes,secret,now(),{kind,day,query,page}));
+    return send(activityPage(((snapshot??await db.read())).notes,secret,now(),{kind,day,query,page}));
    }
    if(op==='address'&&method==='POST'){
     check(Number.isSafeInteger(body?.id));
-    const note=(await db.read()).notes.find(n=>n.id===body.id);
+    const note=((snapshot??await db.read())).notes.find(n=>n.id===body.id);
     const ip=readAddress(note,secret,now());
     check(ip,404,'IP 未记录、已过期或投稿已撤回。');
     return send({ip});
    }
    if((op==='photo'||op==='activityPhoto')&&method==='GET'){
     const id=Number(params.get('id'));
-    const data=await db.read();
+    const data=(snapshot??await db.read());
     if(op==='photo')byId(data,id);
     else check(data.notes.some(n=>n.photos.some(p=>p.id===id)),404,'照片已撤回或暂时不可用。');
     const bytes=await db.photo(id,params.has('thumb'));
@@ -154,7 +161,7 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
    return send({error:'不支持此操作。'},404);
   }catch(error){
    if(error instanceof StudioError)return send({error:error.message},error.code);
-   console.error('Studio operation failed',error?.name);
+   console.error('Studio operation failed',error?.name,error?.code||'');
    return send({error:'云端暂时不可用，请稍后再试。'},503);
   }
  };

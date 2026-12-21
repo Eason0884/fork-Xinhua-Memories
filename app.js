@@ -101,6 +101,7 @@ async function api(url,method='GET',payload){
  if(res.status===413)throw Error('这组照片太大，请分批提交。');
  const data=await res.json().catch(()=>{throw Error('服务器暂时未响应，请重试。')});
  if(!res.ok)throw Error(data.error||'暂时无法完成，请重试');
+ if(res.headers.get('X-Project99-Archive')==='1')Object.defineProperty(data,'archiveOnly',{value:true});
  return data;
 }
 const nav=$('nav'),lens=$('#lens'),tabs=$$('nav a');
@@ -314,9 +315,18 @@ async function render(reset=true,next=location.hash.slice(1)){
   if(route==='classes')return yearsPage();
   if(route==='wall'&&published)return wallPage([]);
   const group=['topics','y2026'].includes(route);
-  const data=await (group&&drag?(drag.counts??=api('counts')):api(group?'counts':'board/'+route));
+  if(group){
+   directory(route==='y2026',{});
+   const counts=await (drag?(drag.counts??=api('counts')):api('counts')).catch(()=>null);
+   if(generation!==current||!counts||counts.archiveOnly)return;
+   for(const row of book.querySelectorAll('.directory a.row')){
+    const count=counts[row.hash.slice(1)];
+    row.querySelector('small').textContent=count?count+' 条':'';
+   }
+   return;
+  }
+  const data=await api('board/'+route);
   if(generation!==current)return;
-  if(group)return directory(route==='y2026',data);
   records=data;
   if(route==='wall')wallPage(records);
   else if(route==='photos')published?photoGuide():photosPage();
@@ -325,6 +335,12 @@ async function render(reset=true,next=location.hash.slice(1)){
    const notice=document.createElement('p');
    notice.className='sub';
    notice.textContent='网站已换用新存储。原共享文档仍可阅读，切换前的网站投稿和照片暂时无法显示。';
+   if(data.archiveOnly){
+    notice.textContent='云端连接超时，当前只显示原共享文档。';
+    const retry=document.createElement('button');
+    retry.dataset.act='retry';retry.className='pale';retry.textContent='重新加载投稿';
+    notice.append(retry);
+   }
    (book.querySelector('.line')||book.firstElementChild)?.after(notice);
   }
  }catch(e){

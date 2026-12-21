@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import sharp from 'sharp';
 import {handle} from '../server/book-service.mjs';
-import {connectCloud,tryAddresses} from '../server/unicloud.mjs';
+import {EventEmitter} from 'node:events';
+import {connectCloud,tryAddresses,openChannel} from '../server/unicloud.mjs';
 import gateway from '../server/cloud-gateway.cjs';
 
 const bytes=()=>randomBytes(32).toString('hex');
@@ -18,6 +19,27 @@ for(const [beforeSend,read,canRetry] of [[true,false,true],[false,false,false],[
  else await assert.rejects(operation);
  assert.deepEqual(attempts,network.slice(0,canRetry?2:1).map(n=>n.address));
 }
+const candidates=[];
+let deliveries=0;
+await new Promise((resolve,reject)=>{
+ openChannel({host:'test.invalid',addresses:network},(error,socket)=>{
+  if(error)return reject(error);
+  deliveries++;
+  assert.equal(socket,candidates[1]);
+  assert.equal(candidates[0].destroyed,true);
+  resolve();
+ },options=>{
+  assert.equal(options.servername,'test.invalid');
+  assert.equal(options.rejectUnauthorized,true);
+  const socket=new EventEmitter();
+  socket.destroy=()=>{socket.destroyed=true};
+  candidates.push(socket);
+  if(candidates.length===2)queueMicrotask(()=>socket.emit('secureConnect'));
+  return socket;
+ },5);
+});
+candidates[0].emit('secureConnect');
+assert.equal(deliveries,1);
 const secret=bytes(),master=bytes();
 const endpoint='https://test.dev-hz.cloudbasefunction.cn/p99-'+bytes().slice(0,30);
 const files=new Map(),rows=new Map();

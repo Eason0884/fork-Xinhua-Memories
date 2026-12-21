@@ -71,3 +71,17 @@ assert.equal(pics.size,0);
 assert.equal((await a('photo/'+id)).status,404);
 assert.equal((await a('board/photos')).result.length,0);
 console.log('PASS concurrent insert, reply, old archive, origin, owner, photos, EXIF, deletion');
+
+const offline=handle({async read(){throw Error('simulated outage')}},'test');
+async function unavailable(path){
+ const headers={};let data;
+ const res={setHeader(k,v){headers[k]=v},end(raw){data=JSON.parse(raw)}};
+ await offline({method:'GET',url:'/api/book?path='+path,headers:{}},res);
+ return {data,headers,code:res.statusCode};
+}
+const fallback=await unavailable('board/t6');
+assert.equal(fallback.headers['X-Project99-Archive'],'1');
+assert.equal(fallback.data.length,44);
+assert.equal((await unavailable('board/photos')).code,503);
+assert.equal((await unavailable('board/wall')).code,503);
+console.log('PASS archive-only fallback and unavailable photo reporting');

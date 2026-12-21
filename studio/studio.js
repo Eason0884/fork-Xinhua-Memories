@@ -9,6 +9,7 @@ for(const [value,name] of Object.entries(labels)){
  for(const id of ['filter','stage'])$(id).add(new Option(name,value));
 }
 function locked(reason){
+ sessionVersion++;listVersion++;
  resetUsage();
  switchPanel(false);
  $('logFilters').reset();
@@ -24,17 +25,23 @@ function locked(reason){
  $('find').value='';$('filter').value='';$('download').removeAttribute('href');
  active=null;items=[];visible=[];
 }
+let sessionVersion=0;
 async function api(op,body){
- let r;
- for(let attempt=0;attempt<3;attempt++){
-  r=await fetch('/api/studio?op='+op,{cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
-  if(r.status!==503||!['list','activity'].includes(op)||attempt===2)break;
-  await new Promise(resolve=>setTimeout(resolve,350));
- }
- const data=await r.json();
- if(r.status===401)locked(data.error);
- if(!r.ok)throw Error(data.error||'请稍后重试。');
- return data;
+ const version=sessionVersion;
+ const read=['list','activity','usage','address','shell'].includes(op);
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),read?9000:45000);
+ try{
+  const r=await fetch('/api/studio?op='+op,{cache:'no-store',signal:controller.signal,...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+  const data=await r.json().catch(()=>({error:'服务器暂时未响应，请稍后再试。'}));
+  if(version!==sessionVersion)throw Error('登录状态已变化。');
+  if(r.status===401)locked(data.error);
+  if(!r.ok||data.error)throw Error(data.error||'请稍后重试。');
+  return data;
+ }catch(e){
+  if(controller.signal.aborted)throw Error(read?'读取超时，请刷新重试。':'未能确认操作结果，请刷新核对。');
+  throw e;
+ }finally{clearTimeout(timer)}
 }
 function dirty(){
  return active&&($('place').value!==active.place||$('memo').value!==active.memo||$('stage').value!==active.stage);
@@ -99,37 +106,46 @@ function setBusy(state){
 
  if(state)$('save').disabled=$('reset').disabled=true;
 }
+let listVersion=0;
+function listBusy(loading){
+ for(const id of ['reload','find','filter','place','memo','stage'])$(id).disabled=loading;
+ if(loading)$('save').disabled=$('reset').disabled=true;
+ else editState();
+}
 async function enter(signed=false){
- setBusy(true);
- $('message').textContent='正在读取投稿…';
+ const version=++listVersion;
  if(signed){
   $('gate').hidden=true;
   $('desk').hidden=$('logout').hidden=false;
-  $('empty').hidden=true;
-  $('edit').hidden=true;
+  $('empty').hidden=$('edit').hidden=true;
  }
- if(!$('desk').hidden)$('summary').textContent='正在读取投稿…';
+ listBusy(true);
+ $('summary').textContent='正在读取投稿…';
+ const prior=currentUsage;
  try{
   const result=await api('list');
+  if(version!==listVersion)return;
   items=result.items;
-  if(result.usage)renderUsage(result.usage);
-  $('gate').hidden=true;$('desk').hidden=$('logout').hidden=false;
+  if(result.usage&&currentUsage===prior&&$('usage').hidden)renderUsage(result.usage);
   filter();
  }catch(e){
-  if($('desk').hidden)locked(e.message);
-  else $('summary').textContent='暂时无法读取投稿，请点刷新重试。';
- }finally{setBusy(false)}
+  if(version===listVersion)$('summary').textContent=(items.length?'刷新失败，仍显示上次列表。':'投稿读取失败。')+'请点刷新重试，其他栏目仍可使用。';
+ }finally{if(version===listVersion)listBusy(false)}
+}
+async function startStudio(){
+ try{await api('shell');await enter(true)}
+ catch(e){locked(e.message)}
 }
 $('login').onsubmit=async e=>{
  e.preventDefault();
- if(busy)return;
+ if(busy||$('loginButton').disabled)return;
  const field=$('password');
  $('loginButton').disabled=true;
  $('message').textContent='正在验证…';
  try{
   await api('login',{password:field.value});
   field.value='';
-  await enter(true);
+  void enter(true);
  }catch(error){
   $('message').textContent=error.message;
   field.focus();
@@ -138,11 +154,12 @@ $('login').onsubmit=async e=>{
 
 $('logout').onclick=async()=>{
  if(!mayLeave())return;
- switchPanel(false);
+ locked('正在退出登录…');
  setBusy(true);
+ $('loginButton').disabled=true;
  try{await api('logout',{});locked('已退出登录。')}
  catch(e){locked('本页已锁定，未能确认云端退出。请关闭浏览器。')}
- finally{setBusy(false)}
+ finally{setBusy(false);$('loginButton').disabled=false}
 };
 $('reload').onclick=()=>{if(mayLeave())enter()};
 let query='',status='';
@@ -420,4 +437,4 @@ $('large').onclose=()=>$('full').removeAttribute('src');
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hideIP()});
 window.onbeforeunload=e=>{if(dirty()){e.preventDefault();e.returnValue=''}};
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-enter();
+startStudio();

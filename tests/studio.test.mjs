@@ -3,7 +3,7 @@ import {createHmac,randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {handle} from '../server/book-service.mjs';
 import {clearExpired,readAddress,activityPage} from '../server/activity.mjs';
-const host='xinhua-memories.vercel.app';
+const host='xinhua-rev.cn';
 const key=randomBytes(32);
 let time=Date.now();
 const db={
@@ -43,6 +43,8 @@ assert.equal((await run('photo&id=1')).status,401);
 assert.equal((await run('login',{code:'wrong'})).status,401);
 assert.equal((await run('login',{code:'former-method'})).status,401);
 const setup=(await run('manifest')).output;
+assert.equal(setup.manifest.redirect_url,'https://xinhua-rev.cn/api/studio');
+assert.deepEqual(setup.manifest.callback_urls,[setup.manifest.redirect_url]);
 assert.equal(setup.manifest.public,false);
 assert.equal((await callback(stateOf(setup.action)+'x')).url,'/studio?signin=invalid');
 account=42;

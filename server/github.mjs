@@ -2,7 +2,8 @@ import {randomBytes,createHash,createHmac,createCipheriv,createDecipheriv,timing
 import {get,put} from '@vercel/blob';
 
 const owner=198755113; // Foamfish01's GitHub account; never infer the owner from the first visitor.
-const base='https://xinhua-memories.vercel.app';
+export const studioHost='xinhua-rev.cn';
+const base='https://'+studioHost;
 const callback=base+'/api/studio';
 const configPath='memory99/v1/studio/github-config.bin';
 const flowCookie='__Host-m99flow';

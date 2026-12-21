@@ -1,11 +1,10 @@
 import { createHash,randomBytes } from 'node:crypto';
 import {storage,readVersionedJson,commitVersionedJson} from './storage.mjs';
-import {githubFlow} from './github.mjs';
+import {githubFlow,studioHost as host} from './github.mjs';
 import sharp from 'sharp';
 import {activityPage,readAddress} from './activity.mjs';
 
 const sessionsPath='memory99/v1/studio/session-list.json';
-const host='xinhua-memories.vercel.app';
 const cookieName='__Host-m99github';
 const lifetime=8*3600;
 const hash=value=>createHash('sha256').update(value).digest('hex');

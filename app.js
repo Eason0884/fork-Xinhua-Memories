@@ -257,7 +257,8 @@ function entry(n){
 function thread(){
  const {name,hint}=boards[route],room=route[0]==='c';
  const write=`<button class="main" data-act="write">${icon('pen')}${published?'写草稿':'写回忆'}</button>`;
- book.innerHTML=`<a href="#${room?'y2026':'topics'}" class="back">${icon('arrow')} ${room?'2026 届':'回忆话题'}</a>
+ book.innerHTML=`<div class="threadTop"><a href="#${room?'y2026':'topics'}" class="back">${icon('arrow')} ${room?'2026 届':'回忆话题'}</a>
+ <button data-act="settings" aria-haspopup="dialog">${icon('sliders')}网页设置</button></div>
  <div class="line"><div><h2>${room?'2026 届 ':''}${name}</h2><p class="sub">${hint}</p></div>${records.length?write:''}</div>
  ${records.length?records.map(entry).join(''):`<div class="empty">${icon('pen')}<p>${published?'原文档的这一页还是空白。':'这一页，等你写下第一句。'}</p>${write}</div>`}`;
  if(records.length){

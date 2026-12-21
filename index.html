@@ -9,10 +9,17 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./serif.woff2">
 <link rel="stylesheet" href="./book.css">
 <script defer src="./app.js"></script>
+<script defer src="./settings.js"></script>
 </head>
 <body>
 <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <defs>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+<symbol id="share" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M6 11H4v9h16v-9h-2"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+<symbol id="skip" viewBox="0 0 24 24"><path d="M5 5v14l11-7z" fill="currentColor"/><path stroke-width="2.5" d="M19 5v14"/></symbol>
+<symbol id="music" viewBox="0 0 24 24"><path d="M9 17V6l11-3v12M9 10l11-3"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/></symbol>
 <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
 <symbol id="pen" viewBox="0 0 24 24"><path d="m15.5 5.5 3 3M4 20l4.8-1.3L21 6.5a2.5 2.5 0 0 0-3.5-3.6L5.2 15.2Z"/></symbol>
 <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m16.4 7.6-2.6 6.2-6.2 2.6 2.6-6.2Z"/></symbol>
@@ -48,11 +55,53 @@
 </div>
 <footer>
 <p class="credit">项目贡献与维护：2026届 <a href="https://github.com/Foamfish01/Xinhua-Memories" target="_blank" rel="noopener noreferrer">Foamfish01</a></p>
-<div class="footTools"><a href="https://foamfish01.github.io/Xinhua-Rebuild/" class="glass tour" target="_blank" rel="noopener noreferrer"><svg><use href="#compass"/></svg>校园漫游<svg class="out"><use href="#arrow"/></svg></a>
+<div class="footTools">
+<button class="glass tour settingsLaunch" data-act="settings" aria-haspopup="dialog"><svg><use href="#sliders"/></svg>网页设置</button>
+<a href="https://foamfish01.github.io/Xinhua-Rebuild/" class="glass tour" target="_blank" rel="noopener noreferrer"><svg><use href="#compass"/></svg>校园漫游<svg class="out"><use href="#arrow"/></svg></a>
 <button class="glass circle" data-act="focus" title="只看风景" aria-label="只看风景"><svg><use href="#expand"/></svg></button></div>
 </footer>
 </main>
 <main id="book" hidden tabindex="-1"></main>
+<button hidden id="nowPlaying" class="glass circle" data-act="settings" aria-label="正在播放，打开网页设置" aria-haspopup="dialog"><svg><use href="#music"/></svg></button>
+<dialog id="preferences" aria-labelledby="prefsTitle">
+ <div class="line"><h2 id="prefsTitle">网页设置</h2><button class="round" id="closePrefs" aria-label="关闭设置" autofocus><svg><use href="#close"/></svg></button></div>
+ <div class="readingSample" aria-label="留言效果预览">
+  <div class="entry"><p>放学后，操场见。</p></div>
+  <div class="entry"><p>我在天井等你。</p></div>
+ </div>
+ <div class="prefRow fontRow">
+  <label for="readSize">留言字号</label>
+  <button class="round" id="smaller" aria-label="减小字号">A−</button>
+  <input type="range" id="readSize" min="13" max="23" step="1" value="16">
+  <button class="round" id="larger" aria-label="增大字号">A+</button>
+  <output for="readSize" id="sizeValue"></output>
+ </div>
+ <div class="prefRow">
+  <span id="gapLabel">留言间距</span>
+  <div class="density" role="group" aria-labelledby="gapLabel">
+   <button data-density="tight">紧凑</button>
+   <button data-density="medium">适中</button>
+   <button data-density="loose">宽松</button>
+  </div>
+ </div>
+ <div class="prefRow resetRow"><small id="prefsStatus">阅读设置保存在本机</small><button id="resetReading">恢复默认</button></div>
+ <div class="musicPanel">
+  <div class="prefRow"><label for="track">点歌</label><button id="localSong">本机选歌</button><input type="file" id="audioFile" accept="audio/*" hidden></div>
+  <div class="player">
+   <button id="toggleSong" aria-label="播放"><svg><use href="#play"/></svg></button>
+   <select id="track" aria-label="选择曲目">
+    <option value="courtyard">天井的风</option>
+    <option value="rain">雨落马场道</option>
+    <option value="afterbell">放学以后</option>
+   </select>
+   <button id="nextSong" class="round" aria-label="下一首"><svg><use href="#skip"/></svg></button>
+  </div>
+  <small id="songStatus" role="status">轻音乐循环播放，本机歌曲不会上传</small>
+ </div>
+ <button class="main" id="shareSite"><svg><use href="#share"/></svg>一键分享</button>
+ <small id="shareStatus" role="status"></small>
+ <input type="text" id="shareLink" hidden readonly aria-label="复制分享链接">
+</dialog>
 <dialog id="modal" aria-labelledby="modalTitle"></dialog>
 <div id="toast" role="status"></div>
 </body></html>

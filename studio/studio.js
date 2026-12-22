@@ -160,7 +160,7 @@ function filter(keep=active?.id){
 }
 function setBusy(state){
  busy=state;
- for(const id of ['reload','find','filter','logout','place','memo','stage','modelsTab','activityTab','usageTab','designTab','musicTab'])$(id).disabled=state;
+ for(const id of ['reload','find','filter','logout','place','memo','stage','modelsTab','wallTab','activityTab','usageTab','designTab','musicTab'])$(id).disabled=state;
 
  if(state)$('save').disabled=$('reset').disabled=true;
 }
@@ -279,7 +279,10 @@ $('export').onclick=()=>{
 const kinds={note:'留言',reply:'回复',wall:'照片墙',photos:'建模投稿 · 私密'};
 const logTime=new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Shanghai'});
 let logVersion=0,logPage=0,filters={},hideIP=()=>{};
-function switchPanel(log,cloud=false,designer=false,music=false){
+function switchPanel(log,cloud=false,designer=false,music=false,wall=false){
+ if(!wall)window.wallEditor?.clear();
+ $('wallAdmin').hidden=!wall;
+ $('wallTab').setAttribute('aria-pressed',String(wall));
  if(!music)window.playlistEditor?.hide();
  $('musicAdmin').hidden=!music;
  $('musicTab').setAttribute('aria-pressed',String(music));
@@ -291,11 +294,11 @@ function switchPanel(log,cloud=false,designer=false,music=false){
  $('events').replaceChildren();
  $('logStatus').textContent='';
  $('pager').hidden=true;
- $('models').hidden=log||cloud||designer||music;
+ $('models').hidden=log||cloud||designer||music||wall;
  $('usage').hidden=!cloud;
  $('usageTab').setAttribute('aria-pressed',String(cloud));
  $('activity').hidden=!log;
- $('modelsTab').setAttribute('aria-pressed',String(!log&&!cloud&&!designer&&!music));
+ $('modelsTab').setAttribute('aria-pressed',String(!log&&!cloud&&!designer&&!music&&!wall));
  $('activityTab').setAttribute('aria-pressed',String(log));
  if(log)searchLog();
 }
@@ -323,9 +326,9 @@ function addressControl(item){
   button.setAttribute('aria-expanded','true');
   button.textContent='读取中…';
   try{
-   const {ip}=await api('address',{id:item.id});
+   const {ip,region}=await api('address',{id:item.id});
    if(hideIP!==close)return;
-   button.textContent='IP '+ip+' · 收起';
+   button.textContent='IP '+ip+' · '+(region?'网络地区约为 '+region:'地区未知')+' · 收起';
   }catch(e){
    if(hideIP!==close)return;
    button.textContent=e.message;

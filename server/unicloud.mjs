@@ -145,8 +145,8 @@ export function connectCloud(config,master,request=transport){
    const doc=await read('playlist');
    return doc?{...doc.data,etag:doc.etag}:{tracks:[],version:0,etag:null};
   },
-  async savePlaylist({tracks,version,etag}){
-   return write('playlist',{tracks,version},etag);
+  async savePlaylist({tracks,version,etag,managed,shelf}){
+   return write('playlist',{tracks,version,managed,shelf},etag);
   },
   async readDesign(){
    const doc=await read('design');
@@ -159,11 +159,23 @@ export function connectCloud(config,master,request=transport){
    const doc=await read('book');
    if(!doc)return {notes:[],rates:{}};
    need(Array.isArray(doc.data.notes)&&doc.data.rates);
+   // Older deployments authorize image reads using only note.photos. Keep
+   // hidden file references outside that list, and restore their order here.
+   for(const note of doc.data.notes)if(note.board==='wall'&&note.held){
+    for(const [index,p] of note.held)note.photos.splice(index,0,p);
+    delete note.held;
+   }
    return {...doc.data,etag:doc.etag};
   },
   async commit({notes,rates,etag,plan}){
    clearExpired(notes);
-   return write('book',{notes,rates,plan},etag);
+   const packed=notes.map(n=>{
+    if(n.board!=='wall'||!n.photos.some(p=>p.hidden))return n;
+    const held=[];
+    const photos=n.photos.filter((p,i)=>{if(p.hidden)held.push([i,p]);return !p.hidden});
+    return {...n,photos,held};
+   });
+   return write('book',{notes:packed,rates,plan},etag);
   },
   async upload(id,bytes){
    const key='photo-'+id;

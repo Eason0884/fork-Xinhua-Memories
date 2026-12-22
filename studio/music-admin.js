@@ -35,7 +35,7 @@
     if(error)reject(Error(error));else resolve(duration);
    }
    playing=()=>finish(probe?'已取消检测。':null);
-   audio.onerror=()=>finish('网易云外链无法播放，可能受版权或网络限制。');
+   audio.onerror=()=>finish('歌曲无法播放，请检查文件、版权或网络。');
    audio.onended=()=>finish(probe?'音频过短，未加入。':null);
    audio.ontimeupdate=()=>{
     if(ended||audio.paused||audio.currentTime<.35||!Number.isFinite(audio.duration)||audio.duration<1)return;
@@ -45,7 +45,7 @@
    };
    if(button)button.textContent='停止';
    audio.volume=.5;
-   audio.src='https://music.163.com/song/media/outer/url?id='+id+'.mp3';
+   audio.src=/^\d+$/.test(id)?'https://music.163.com/song/media/outer/url?id='+id+'.mp3':'./'+id+'.mp3';
    audio.play().catch(e=>finish(e.name==='NotAllowedError'?'浏览器要求手动播放，请再点一次检测。':'这首歌目前无法播放。'));
   });
  }
@@ -56,7 +56,11 @@
   const tracks=snapshot.tracks;
   $('adminTrackCount').textContent=tracks.length+' 首';
   list.replaceChildren();
-  if(!tracks.length)list.append(element('p','还没有添加网易云歌曲。','help'));
+  const shelf=$('campusShelf');
+  shelf.replaceChildren();
+  for(const t of snapshot.shelf||[])shelf.append(button('恢复《'+t.title+'》',()=>save({action:'restore',id:t.id},'已加回公开歌单。')));
+  shelf.hidden=!shelf.childElementCount;
+  if(!tracks.length)list.append(element('p','歌单为空，可以恢复内置曲或添加网易云歌曲。','help'));
   tracks.forEach((t,i)=>{
    const row=element('div','','adminTrack'),info=element('div','','trackInfo'),actions=element('div','','trackActions');
    const image=new Image();
@@ -64,7 +68,7 @@
    image.onerror=()=>{image.onerror=null;image.src='./summer-small.webp'};
    image.src=t.cover||'./summer-small.webp';
    const summary=element('div');
-   summary.append(element('strong',t.title),element('small',[t.artist,Math.floor(t.duration/60)+':'+String(t.duration%60).padStart(2,'0'),'ID '+t.id].filter(Boolean).join(' · ')));
+   summary.append(element('strong',t.title),element('small',[t.artist,Math.floor(t.duration/60)+':'+String(t.duration%60).padStart(2,'0'),/^\d+$/.test(t.id)?'网易云 · ID '+t.id:'内置曲'].filter(Boolean).join(' · ')));
    info.append(image,summary);
    const preview=button('试听',async()=>{
     if(preview.textContent==='停止'){stop();say('已停止试听。');return}
@@ -116,13 +120,13 @@
  }
  function clear(){
   hide();snapshot=lookup=null;form.reset();list.replaceChildren();say('');
-  $('adminTrackCount').textContent='';
+  $('adminTrackCount').textContent='';$('campusShelf').replaceChildren();
  }
  async function open(){
   hide();
   switchPanel(false,false,false,true);
   const current=epoch;
-  snapshot=null;lock();list.replaceChildren();say('正在读取歌单…');
+  snapshot=null;lock();list.replaceChildren();$('campusShelf').replaceChildren();say('正在读取歌单…');
   try{
    const data=await api('playlist');
    if(current!==epoch)return;

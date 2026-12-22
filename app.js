@@ -589,7 +589,7 @@ function wallPage(notes){
  const cards=notes.map(n=>{
   const photos=n.photos.map(p=>{
    const index=wallPictures.push({id:p.id,caption:[n.content,n.signature&&'— '+n.signature].filter(Boolean).join(' ')})-1;
-   return `<button data-act="wall-view" data-id="${index}" aria-label="查看照片 ${index+1}"><img src="${previewPath(p.id)}" alt="${safe(n.content.slice(0,80)||'校园照片')}" loading="lazy" decoding="async"></button>`;
+   return `<button data-act="wall-view" data-id="${index}" aria-label="查看照片 ${index+1}">${p.hidden?'<span class="hiddenPrint">已下架 · 仅自己可见</span>':''}<img src="${previewPath(p.id)}" alt="${safe(n.content.slice(0,80)||'校园照片')}" loading="lazy" decoding="async"></button>`;
   }).join('');
   return `<article id="n${n.id}" class="print"><div class="prints set${n.photos.length}">${photos}</div>
    ${n.content?`<p>${safe(n.content)}</p>`:''}<div class="meta"><strong>${byline(n)}</strong><time>${date.format(new Date(n.stamp))}</time>${n.mine?`<button data-act="remove" data-id="${n.id}">撤回</button>`:''}</div></article>`;

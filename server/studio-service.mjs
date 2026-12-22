@@ -1,10 +1,12 @@
 import { createHash,randomBytes } from 'node:crypto';
 import {storage,readVersionedJson,commitVersionedJson} from './storage.mjs';
 import {githubFlow,studioHost as host} from './github.mjs';
+import {wallPage,moderate} from './wall.mjs';
+import {regionFor} from './region.mjs';
 import {usage,parsePlan} from './usage.mjs';
 import sharp from 'sharp';
 import {activityPage,readAddress} from './activity.mjs';
-import {lookupSong,updatePlaylist} from './playlist.mjs';
+import {lookupSong,playlistView,changePlaylist} from './playlist.mjs';
 import {validDesign} from './design.mjs';
 import {passwordGate,passwordCookie} from './studio-password.mjs';
 
@@ -104,7 +106,7 @@ export function makeStudio({visitors,db=storage,auth=sessions,key=process.env.ME
     // A signed cookie may open the shell. No data leaves until revocation is checked.
     if(op==='shell'&&method==='GET')return send({ok:true});
     const reading=(method==='GET'&&['list','usage','photo','activityPhoto'].includes(op))||
-     (method==='POST'&&['activity','address'].includes(op));
+     (method==='POST'&&['activity','address','wall'].includes(op));
     const [sessions,data]=await Promise.all([auth.read(),reading?db.read():null]);
     check(!sessions.list.some(s=>s.revoked===token.revoked),401,'登录已失效，请重新登录。');
     snapshot=data;
@@ -140,10 +142,11 @@ export function makeStudio({visitors,db=storage,auth=sessions,key=process.env.ME
    }
    if(op==='playlist'){
     check(db.readPlaylist&&db.savePlaylist,503,'歌单存储未连接。');
-    const {tracks,version,etag}=await db.readPlaylist();
-    if(method==='GET')return send({tracks,version});
-    check(body?.version===version,409,'歌单已变动，请刷新歌单再试。');
-    const next={tracks:updatePlaylist(tracks,body,check),version:version+1};
+    const stored=await db.readPlaylist(),current=playlistView(stored);
+    const {etag}=stored;
+    if(method==='GET')return send(current);
+    check(body?.version===current.version,409,'歌单已变动，请刷新歌单再试。');
+    const next=changePlaylist(current,body,check);
     check(await db.savePlaylist({...next,etag}),409,'歌单已变动，请刷新歌单再试。');
     return send(next);
    }
@@ -173,6 +176,18 @@ export function makeStudio({visitors,db=storage,auth=sessions,key=process.env.ME
     });
     return send(result);
    }
+   if(op==='wall'&&method==='POST')return send(wallPage((snapshot??await db.read()).notes,body||{},check));
+   if(op==='moderate'&&method==='POST'){
+    const ids=await update(db,data=>moderate(data,body||{},check));
+    let incomplete=0;
+    if(body.action==='delete'){
+     for(let i=0;i<ids.length;i+=4){
+      const batch=await Promise.allSettled(ids.slice(i,i+4).map(id=>db.discard([id])));
+      incomplete+=batch.filter(r=>r.status==='rejected').length;
+     }
+    }
+    return send({count:ids.length,incomplete});
+   }
    if(op==='activity'&&method==='POST'){
     const {kind='',day='',query='',page=0}=body||{};
     check(['','note','reply','wall','photos'].includes(kind)&&typeof day==='string'&&(!day||/^\d{4}-\d\d-\d\d$/.test(day)));
@@ -184,7 +199,7 @@ export function makeStudio({visitors,db=storage,auth=sessions,key=process.env.ME
     const note=((snapshot??await db.read())).notes.find(n=>n.id===body.id);
     const ip=readAddress(note,secret,now());
     check(ip,404,'IP 未记录、已过期或投稿已撤回。');
-    return send({ip});
+    return send({ip,region:regionFor(ip)});
    }
    if((op==='photo'||op==='activityPhoto')&&method==='GET'){
     const id=Number(params.get('id'));

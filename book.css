@@ -296,7 +296,8 @@ h1 span{font:inherit;margin:0}
 .prints button,.prints img{display:block;width:100%;min-width:0;object-fit:cover}
 .prints img{aspect-ratio:1.2;transition:transform .35s var(--ease)}
 .prints img:hover{transform:scale(1.035)}
-.prints button{overflow:hidden;cursor:zoom-in}
+.prints button{position:relative;overflow:hidden;cursor:zoom-in}
+.hiddenPrint{position:absolute;z-index:1;inset:auto 5px 5px;color:white;background:#14283bcc;padding:5px;border-radius:10px;font-size:12px}
 .set1 button,.set3 button:first-child{grid-column:1/-1}
 .set1 img{aspect-ratio:auto 4/3;max-height:440px}
 .prints img:not([src]),figure img:not([src]){color:transparent;background:#e2edef}

@@ -45,7 +45,7 @@
   const styles=new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=reject});
   document.head.append(link);
   try{
-   const [module]=await Promise.all([import('./music.js?v=1222j'),styles]);
+   const [module]=await Promise.all([import('./music.js?v=1222r'),styles]);
    room=module.createRoom(mode==='live'?()=>api('playlist'):null);
    if(!document.querySelector('dialog[open]'))room.open();
   }catch{

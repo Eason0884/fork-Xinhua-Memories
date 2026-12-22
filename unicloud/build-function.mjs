@@ -1,4 +1,5 @@
 import {build} from 'esbuild';
+import {brotliCompressSync,constants} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {readFile,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
@@ -23,4 +24,10 @@ const result=await build({
   });
  }}]
 });
+const geo=join(root,'node_modules/ip2region/data');
+for(const v of [4,6]){
+ const db=await readFile(join(geo,'ip2region_v'+v+'.xdb'));
+ await writeFile(join(out,'region'+v+'.bin'),brotliCompressSync(db,{params:{[constants.BROTLI_PARAM_QUALITY]:6}}));
+}
+await writeFile(join(out,'LICENSE.ip2region.txt'),await readFile(join(geo,'LICENSE.ip2region.md')));
 await writeFile(join(out,'index.js'),result.outputFiles[0].contents);

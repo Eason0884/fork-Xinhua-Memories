@@ -44,7 +44,8 @@ export function createRoom(loadPlaylist){
  const toggle=el('toggleSong'),status=el('songStatus'),seek=el('songSeek');
  const indicator=document.getElementById('nowPlaying'),cover=room.querySelector('.recordLabel img');
  const queue=el('playlist'),notice=el('queueNote');
- let tracks=campus.slice(),active=tracks[0],local=null,touched=false,playingURL='',request=0,watchdog,failed=false;
+ const empty={id:'empty',title:'暂无歌曲',artist:'可选择本机音乐',duration:0};
+ let tracks=loadPlaylist?[]:campus.slice(),active=tracks[0]||empty,local=null,touched=false,playingURL='',request=0,watchdog,failed=false;
  let fetching=false,lastRead=0,rows=new Map();
  function sync(){
   const playing=!audio.paused&&!failed;
@@ -71,6 +72,7 @@ export function createRoom(loadPlaylist){
   if(duration&&durationNode)durationNode.textContent=clock(duration);
  }
  function show(){
+  for(const control of [toggle,el('prevSong'),el('nextSong')])control.disabled=!tracks.length;
   el('songName').textContent=active.title;
   el('songArtist').textContent=active.artist||(remote(active)?'网易云音乐':'本机音乐');
   room.dataset.track=active.id;
@@ -121,6 +123,7 @@ export function createRoom(loadPlaylist){
   audio.pause();audio.removeAttribute('src');audio.load();status.textContent='';
  }
  async function play(){
+  if(!tracks.length)return;
   touched=true;
   const n=++request,url=stream(active);
   if(playingURL!==url||failed){
@@ -142,6 +145,7 @@ export function createRoom(loadPlaylist){
   play();
  }
  function step(delta){
+  if(!tracks.length)return;
   const i=tracks.findIndex(t=>t.id===active.id);
   const next=tracks[(i+delta+tracks.length)%tracks.length];
   if(next.id===active.id){audio.currentTime=0;play()}else choose(next);
@@ -188,10 +192,10 @@ export function createRoom(loadPlaylist){
   try{
    const data=await loadPlaylist();
    if(!Array.isArray(data))throw Error();
-   tracks=[...(local?[local]:[]),...data.filter(t=>remote(t)&&t.title),...campus];
+   tracks=[...(local?[local]:[]),...data.filter(t=>t.title&&(remote(t)||campus.some(c=>c.id===t.id)))];
    const prior=tracks.find(t=>t.id===active.id);
    if(!prior)stop();
-   active=touched&&prior?prior:tracks[0];lastRead=Date.now();
+   active=touched&&prior?prior:tracks[0]||empty;lastRead=Date.now();
    notice.textContent='';draw();
   }catch{notice.textContent='暂时无法同步，已保留可用曲目。'}
   finally{fetching=false}

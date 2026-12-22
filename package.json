@@ -11,7 +11,10 @@
     "sharp": "0.35.6"
   },
   "scripts": {
-    "test": "node tests/permissions.test.mjs && node tests/blob-write.test.mjs && node tests/studio.test.mjs && node tests/unicloud.test.mjs && node tests/network.test.mjs && node tests/site.test.mjs && node tests/performance.test.mjs && node tests/playlist.test.mjs && node tests/usage.test.mjs",
+    "test": "node tests/permissions.test.mjs && node tests/blob-write.test.mjs && node tests/studio.test.mjs && node tests/unicloud.test.mjs && node tests/network.test.mjs && node tests/site.test.mjs && node tests/performance.test.mjs && node tests/playlist.test.mjs && node tests/usage.test.mjs && node tests/management.test.mjs",
     "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "ip2region": "4.0.1"
   }
 }

@@ -4,8 +4,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>投稿管理 · Project99</title>
-<link rel="icon" href="/plane.svg"><link rel="stylesheet" href="/studio.css?v=1222p"><script defer src="/network.js?v=1222g"></script><script defer src="/studio.js?v=1222p"></script><script defer src="/site-editor.js?v=1222h"></script>
-<script defer src="/music-admin.js?v=1222i"></script>
+<link rel="icon" href="/plane.svg"><link rel="stylesheet" href="/studio.css?v=1222r"><script defer src="/network.js?v=1222g"></script><script defer src="/studio.js?v=1222r"></script><script defer src="/site-editor.js?v=1222h"></script>
+<script defer src="/music-admin.js?v=1222r"></script>
+<script defer src="/wall-admin.js?v=1222r"></script>
 </head>
 <body>
 <main>
@@ -21,9 +22,25 @@
 </form>
 </section>
 <section id="desk" hidden>
-<nav aria-label="管理栏目"><button id="modelsTab" aria-controls="models" aria-pressed="true">建模投稿</button><button id="activityTab" aria-controls="activity" aria-pressed="false">网站日志</button><button id="usageTab" aria-pressed="false" aria-controls="usage">云用量</button><button id="designTab" aria-pressed="false" aria-controls="designer">网站编辑</button><button id="musicTab" aria-controls="musicAdmin" aria-pressed="false">歌单管理</button></nav>
+<nav aria-label="管理栏目"><button id="modelsTab" aria-controls="models" aria-pressed="true">建模投稿</button><button id="wallTab" aria-controls="wallAdmin" aria-pressed="false">照片墙</button><button id="activityTab" aria-controls="activity" aria-pressed="false">网站日志</button><button id="usageTab" aria-pressed="false" aria-controls="usage">云用量</button><button id="designTab" aria-pressed="false" aria-controls="designer">网站编辑</button><button id="musicTab" aria-controls="musicAdmin" aria-pressed="false">歌单管理</button></nav>
 <button hidden id="cloudAlert"></button>
 <details id="visitorRegistration"><summary>GitHub 访客登录</summary><p id="registrationStatus" role="status"></p><button class="primary" id="registerVisitor" disabled>前往 GitHub 启用</button></details>
+<section id="wallAdmin" hidden>
+ <div class="row heading"><div><h1>照片墙</h1><p class="help" id="wallTotals"></p></div><button id="wallReload">刷新照片</button></div>
+ <form id="wallFilters" class="row">
+  <select id="wallFilter" aria-label="展示状态"><option value="">全部状态</option><option value="shown">公开中</option><option value="hidden">已下架</option></select>
+  <input type="search" id="wallQuery" maxlength="120" aria-label="查找照片" placeholder="搜索照片说明、署名或编号"><button>查找</button>
+ </form>
+ <div class="wallTools row">
+  <button id="wallSelect">全选本页</button><button id="wallClear">清空选择</button>
+  <span id="wallCount" aria-live="polite"></span>
+  <button id="wallZip">下载 ZIP</button><button id="wallHide">下架</button><button id="wallRestore">恢复</button><button id="wallDelete">永久删除</button>
+ </div>
+ <p id="wallMessage" role="status"></p>
+ <p class="help">仅管理照片墙投稿。点照片看大图，勾选可跨页操作，最多 50 张。下架后仅投稿者与管理员能看，永久删除前请先下架。</p>
+ <div id="wallCards"></div>
+ <div class="row" id="wallPager"><button id="wallPrev">上一页</button><span id="wallPages"></span><button id="wallNext">下一页</button></div>
+</section>
 <section id="musicAdmin" hidden>
  <div class="songAdminHead"><h1>歌单管理</h1><button id="reloadSongs">刷新歌单</button></div>
  <form id="addSong">
@@ -38,7 +55,7 @@
  <p id="trackNotice" role="status"></p>
  <h2>公开歌单 <span id="adminTrackCount"></span></h2>
  <div id="adminTracks"></div>
- <p class="help">访客还可以播放站内的《天井的风》《雨落马场道》《放学以后》，或选择自己的本机音乐。</p>
+ <div class="row" id="campusShelf" hidden></div><p class="help">内置曲和网易云歌曲共用播放顺序。移除内置曲后可在这里恢复。访客本机选择的音乐不会上传。</p>
 </section>
 <section id="designer" hidden>
  <div class="designTop"><div><h1>网站编辑</h1><p id="designStatus" role="status">载入当前版本…</p></div>
@@ -144,7 +161,7 @@
 <div class="row"><a class="btn" href="https://unicloud.dcloud.net.cn/pages/product-alarm/rule-list" target="_blank" rel="noopener noreferrer">官方告警设置 ↗</a><a class="btn" href="https://doc.dcloud.net.cn/uniCloud/space-usage.html" target="_blank" rel="noopener noreferrer">用量查询说明 ↗</a></div></div>
 </section>
 <section id="activity" hidden>
-<div class="row heading"><div><h1>网站日志</h1><p class="help">仅显示尚未撤回的网站投稿，时间为北京时间。匿名编号对应浏览器，编号和 IP 都不能证明本人身份。</p></div>
+<div class="row heading"><div><h1>网站日志</h1><p class="help">仅显示尚未撤回的网站投稿，时间为北京时间。匿名编号对应浏览器，编号和 IP 都不能证明本人身份。IP 地区按网络出口估算，可能受代理或移动网络影响。</p></div>
 <button id="refreshLog">刷新</button></div>
 <form id="logFilters" autocomplete="off">
 <input type="search" id="logQuery" maxlength="100" placeholder="搜索正文、署名、照片位置或匿名编号" aria-label="搜索正文、署名、照片位置或匿名编号">

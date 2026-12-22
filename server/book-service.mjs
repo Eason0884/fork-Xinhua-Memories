@@ -92,7 +92,10 @@ async function create(db,input,{owner,bucket},address,studioKey,visitors){
   try{note.github=visitors.author(owner,input.githubToken);note.signature=note.github.name}
   catch{throw new RequestError(401,'GitHub 登录已过期，请重新登录或选择其他署名方式。')}
  }
- if(input.auditNotice===true)attachAddress(note,address,studioKey);
+ if(input.auditNotice===true||input.auditNotice==='submission'){
+  attachAddress(note,address,studioKey);
+  if(note.address&&input.auditNotice==='submission')note.addressRetention='submission';
+ }
  const pictures=[];
  let data=await db.read();
  approve(structuredClone(data),note,bucket);

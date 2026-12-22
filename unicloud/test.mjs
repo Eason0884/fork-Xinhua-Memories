@@ -124,7 +124,7 @@ const data='data:image/jpeg;base64,'+jpeg.encode({data:Buffer.alloc(640*480*4,20
 assert.equal((await call(admin+'wall','POST',{}))[0],401);
 assert.equal((await call(admin+'moderate','POST',{}))[0],401);
 for(const board of ['photos','wall','c1']){
- const [created,note]=await call(book+'notes','POST',{board,content:'sample',auditNotice:true,permission:true,publicWall:true,photos:[{location:'sample',data}]});
+ const [created,note]=await call(book+'notes','POST',{board,content:'sample',auditNotice:'submission',permission:true,publicWall:true,photos:[{location:'sample',data}]});
  assert.equal(created,201);
  const list=(await call(book+'board/'+board))[1];
  const id=list.find(row=>row.id===note.id).photos[0].id;
@@ -132,6 +132,12 @@ for(const board of ['photos','wall','c1']){
  const picture=(await call(admin+'activityPhoto&id='+id+'&thumb=1','GET',null,session))[1];
  assert(jpeg.decode(Buffer.from(picture.jpeg,'base64')).width>0);
  assert.equal((await call(admin+'activity','POST',{},session))[1].total,1);
+ const logQuery={withAddresses:true};
+ assert.equal((await call(admin+'activity','POST',logQuery))[0],401);
+ const logged=(await call(admin+'activity','POST',logQuery,session))[1].items[0];
+ assert.equal(logged.id,note.id);
+ assert.match(logged.region,/广东省.*深圳市/);
+ assert(Number.isFinite(Date.parse(logged.stamp)));
  const addr=admin+'address';
  assert.equal((await call(addr,'POST',{id:note.id}))[0],401);
  assert.match((await call(addr,'POST',{id:note.id},session))[1].region,/广东省.*深圳市/);

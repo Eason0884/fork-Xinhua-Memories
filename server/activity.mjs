@@ -4,7 +4,7 @@ import {isIP} from 'node:net';
 const ttl=7*86400000;
 const derive=(secret,purpose)=>createHmac('sha256',Buffer.from(secret,'hex')).update('project99/activity/'+purpose).digest();
 const binding=n=>Buffer.from(n.id+'/'+n.stamp);
-const current=(n,now)=>now<Date.parse(n.stamp)+ttl;
+const current=(n,now)=>n.addressRetention==='submission'||now<Date.parse(n.stamp)+ttl;
 
 // Only accept a single platform address. Older clients did not show the notice.
 export function attachAddress(note,address,secret){
@@ -33,7 +33,7 @@ export function readAddress(note,key,now){
 }
 
 // Build a view of current submissions. No second copy of withdrawn content.
-export function activityPage(notes,key,now,{kind='',day='',query='',page=0}){
+export function activityPage(notes,key,now,{kind='',day='',query='',page=0,lookupRegion}){
  const size=20,needle=query.trim().toLowerCase();
  const found=[];
  const parents=new Map(notes.map(n=>[n.id,n]));
@@ -50,7 +50,8 @@ export function activityPage(notes,key,now,{kind='',day='',query='',page=0}){
   const {id,stamp,board,content,parent}=n;
   const source=parents.get(parent);
   const quote=parent?(parent<0?'原文档留言':source?.content?.slice(0,120)||'图片留言'):'';
-  return {id,stamp,board,content,...(n.signature?{signature:n.signature}:{}),...(n.github?{github:n.github.login}:{}),quote,type,visitor,hasIP:!!n.address&&current(n,now),
+  const ip=lookupRegion&&readAddress(n,key,now);
+  return {id,stamp,board,content,...(ip?{ip,region:lookupRegion(ip)}:{}),...(n.signature?{signature:n.signature}:{}),...(n.github?{github:n.github.login}:{}),quote,type,visitor,hasIP:!!n.address&&current(n,now),
    photos:n.photos.map(({id,location})=>({id,location}))};
  });
  return {items,total:found.length,pages:Math.ceil(found.length/size)};

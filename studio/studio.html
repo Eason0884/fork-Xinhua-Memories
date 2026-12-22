@@ -4,9 +4,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>投稿管理 · Project99</title>
-<link rel="icon" href="/plane.svg"><link rel="stylesheet" href="/studio.css?v=1222r"><script defer src="/network.js?v=1222g"></script><script defer src="/studio.js?v=1222r"></script><script defer src="/site-editor.js?v=1222h"></script>
+<link rel="icon" href="/plane.svg"><link rel="stylesheet" href="/studio.css?v=1222t"><script defer src="/network.js?v=1222g"></script><script defer src="/studio.js?v=1222t"></script><script defer src="/site-editor.js?v=1222h"></script>
 <script defer src="/music-admin.js?v=1222r"></script>
-<script defer src="/wall-admin.js?v=1222r"></script>
+<script defer src="/wall-admin.js?v=1222t"></script>
 </head>
 <body>
 <main>
@@ -161,7 +161,7 @@
 <div class="row"><a class="btn" href="https://unicloud.dcloud.net.cn/pages/product-alarm/rule-list" target="_blank" rel="noopener noreferrer">官方告警设置 ↗</a><a class="btn" href="https://doc.dcloud.net.cn/uniCloud/space-usage.html" target="_blank" rel="noopener noreferrer">用量查询说明 ↗</a></div></div>
 </section>
 <section id="activity" hidden>
-<div class="row heading"><div><h1>网站日志</h1><p class="help">仅显示尚未撤回的网站投稿，时间为北京时间。匿名编号对应浏览器，编号和 IP 都不能证明本人身份。IP 地区按网络出口估算，可能受代理或移动网络影响。</p></div>
+<div class="row heading"><div><h1>网站日志</h1><p class="help">点击标题或正文定位原文，展开照片可逐张查看。仅列出尚未撤回的投稿，时间为北京时间。匿名编号对应浏览器，编号和 IP 都不能证明本人身份。IP 地区按网络出口估算，可能受代理或移动网络影响。</p></div>
 <button id="refreshLog">刷新</button></div>
 <form id="logFilters" autocomplete="off">
 <input type="search" id="logQuery" maxlength="100" placeholder="搜索正文、署名、照片位置或匿名编号" aria-label="搜索正文、署名、照片位置或匿名编号">
@@ -169,7 +169,7 @@
 <input type="date" id="logDay" aria-label="投稿日期（北京时间）">
 <button class="primary">查找</button><button type="reset">清空</button>
 </form>
-<div class="row logMeta"><span role="status" id="logStatus"></span><small>IP 仅在提交后 7 天内可查，旧投稿未记录。</small></div>
+<div class="row logMeta"><span role="status" id="logStatus"></span><button type="button" id="toggleLogAddresses">隐藏 IP 和地区</button></div>
 <div id="events"></div>
 <div class="row" id="pager" hidden><button id="prevPage">上一页</button><span id="page"></span><button id="nextPage">下一页</button></div>
 </section>

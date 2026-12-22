@@ -33,7 +33,7 @@ window.projectPreview=window.parent!==window&&new URLSearchParams(location.searc
 const local=mode==='local';
 const published=!local&&mode!=='live';
 const privacyLink=mode==='live'?'<button type="button" class="privacyLink" data-act="privacy" aria-expanded="false">隐私说明</button>':'';
-const privacyText=mode==='live'?'<small class="privacyText" hidden>处理违规投稿时，站主可按匿名浏览器编号查看投稿，提交后 7 天内还可查看加密保存的 IP。两者均不公开，撤回后不再显示。</small>':'';
+const privacyText=mode==='live'?'<small class="privacyText" hidden>处理违规投稿时，站主可在投稿保留期间查看匿名浏览器编号、提交时间、加密保存的 IP 和网络出口地区。编号、IP 和地区不公开，撤回后随投稿删除。</small>':'';
 const apiPath=path=>local?'/api/'+path:'/api/book?path='+encodeURIComponent(path);
 const photoSource=id=>window.projectNetwork?.preferred(apiPath('photo/'+id))||apiPath('photo/'+id);
 const previewPath=id=>photoSource(id)+(mode==='live'?'&thumb=1':'');
@@ -372,8 +372,50 @@ function pendingPage(){
   '<h2>'+safe(heading)+'</h2>'+(board?'<p class="sub">'+safe(board.hint)+'</p>':'')+
   '<div role="status" class="pendingPage"><span>正在翻页…</span><i></i><i></i><i></i></div>';
 }
+// Match only public sections and numeric post IDs. Never turn a hash into an API path.
+function logTarget(fragment){
+ const match=/^(c\d+|t\d+|food|wall)\/post\/([1-9]\d{0,14})(?:\/photo\/([1-9]\d{0,14}))?$/.exec(fragment);
+ if(!match||!(match[1]==='wall'||Object.hasOwn(boards,match[1])))return null;
+ return {board:match[1],id:match[2],photo:match[3]};
+}
+function locateEntry(target,current){
+ const node=document.getElementById('n'+target.id);
+ if(!node||!book.contains(node)){
+  const message=document.createElement('p');
+  message.className='sub missingPost';
+  message.setAttribute('role','status');
+  message.textContent='这条内容已撤回、已下架或暂时不可见。';
+  (book.querySelector('.line')||book.firstElementChild)?.after(message);
+  return;
+ }
+ const ownPhoto=[...node.querySelectorAll('[data-act="zoom"],[data-act="wall-view"]')].find(button=>
+  button.closest('article')===node&&(target.board==='wall'?wallPictures[button.dataset.id]?.id:Number(button.dataset.id))===Number(target.photo));
+ node.tabIndex=-1;
+ node.classList.add('locatedPost');
+ // Allow pending page focus and the visual editor's text replacements to finish.
+ requestAnimationFrame(()=>{
+  if(current!==generation||!node.isConnected||drag)return;
+  node.focus({preventScroll:true});
+  const align=()=>{
+   const area=node.getBoundingClientRect();
+   node.scrollIntoView({block:area.height>innerHeight*.8?'start':'center',behavior:'instant'});
+  };
+  align();
+  requestAnimationFrame(()=>{
+   if(current!==generation||!node.isConnected||drag||modal.open)return;
+   align();
+   if(target.photo){
+    if(ownPhoto)ownPhoto.click();
+    else alertUser('这张照片已下架或暂时不可见。');
+   }
+  });
+  setTimeout(()=>node.classList.remove('locatedPost'),5500);
+ });
+}
 async function render(reset=true,next=location.hash.slice(1)){
  const current=++generation;
+ const target=logTarget(next);
+ if(target)next=target.board;
  route=Object.hasOwn(boards,next)||Object.hasOwn(pages,next)?next:'home';
  if(published&&$('#openLive'))$('#openLive').href='https://xinhua-rev.cn/#'+route;
  if(modal.open)modal.close();
@@ -419,6 +461,7 @@ async function render(reset=true,next=location.hash.slice(1)){
    jumpToPost=null;
    node?.scrollIntoView({block:'center',behavior:reduce.matches?'instant':'smooth'});
   }
+  else if(reset&&target&&!data.archiveOnly)locateEntry(target,current);
   if(mode==='live'&&data.archiveOnly){
    const notice=document.createElement('p');
    notice.className='sub';
@@ -666,7 +709,7 @@ async function save(form,payload){
  button.disabled=true;
  try{
   const photos=local?payload.photos:await fitBatch(payload.photos);
-  const {id}=await api('notes','POST',{...payload,photos,...(mode==='live'?{auditNotice:true}:{})});
+  const {id}=await api('notes','POST',{...payload,photos,...(mode==='live'?{auditNotice:'submission'}:{})});
   if(payload.board==='photos')submissions=[];
   modal.close();
   jumpToPost={board:payload.board,id};

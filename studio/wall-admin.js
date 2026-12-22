@@ -147,5 +147,12 @@
   end.setUint32(12,size,true);end.setUint32(16,offset,true);
   return new Blob([...chunks,...central,end],{type:'application/zip'});
  }
- window.wallEditor={clear};
+ function openPhoto(id){
+  switchPanel(false,false,false,false,true);
+  $('wallQuery').value=String(id);
+  search();
+  $('wallQuery').focus({preventScroll:true});
+  $('wallAdmin').scrollIntoView({block:'start'});
+ }
+ window.wallEditor={clear,openPhoto};
 })();

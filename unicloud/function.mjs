@@ -21,16 +21,17 @@ export function application(cloud,config){
  });
  const studio=makeStudio({...store,key:config.studioKey,verifier:config.verifier});
  const book=handle(store.db,store.rateKey,config.studioKey);
- function reply(statusCode,value){
-  return {mpserverlessComposedResponse:true,statusCode,headers:{
-   'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store',
-   'X-Content-Type-Options':'nosniff','Access-Control-Allow-Origin':config.origin,'Vary':'Origin'
-  },body:JSON.stringify(value)};
- }
+ const allowedOrigins=new Set([config.origin,...(config.customOrigins||[])]);
  return async(event,context)=>{
-  const reject=(status,error)=>reply(status,{error});
   const origin=event.headers?.origin||event.headers?.Origin;
-  if(event.httpMethod!=='POST'||origin!==config.origin)return reject(403,'请从官网访问。');
+  function reply(statusCode,value){
+   return {mpserverlessComposedResponse:true,statusCode,headers:{
+    'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store',
+    'X-Content-Type-Options':'nosniff','Access-Control-Allow-Origin':allowedOrigins.has(origin)?origin:config.origin,'Vary':'Origin'
+   },body:JSON.stringify(value)};
+  }
+  const reject=(status,error)=>reply(status,{error});
+  if(event.httpMethod!=='POST'||!origin||!allowedOrigins.has(origin))return reject(403,'请从官网访问。');
   try{
    const raw=event.isBase64Encoded?Buffer.from(event.body,'base64').toString():event.body;
    if(typeof raw!=='string'||Buffer.byteLength(raw)>4250000)return reject(413,'请分批提交。');

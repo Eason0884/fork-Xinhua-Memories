@@ -23,13 +23,16 @@ const cloud={
 globalThis.fetch=async url=>new Response(files.get(url.pathname.slice(1)));
 const password=bytes(),salt=randomBytes(16),visitor=bytes(),origin='https://local.test';
 const verifier=Buffer.concat([salt,scryptSync(password,salt,32,{N:32768,r:8,p:1,maxmem:67108864})]).toString('hex');
-const run=application(cloud,{dataKey:bytes(),studioKey:bytes(),origin,verifier});
+const run=application(cloud,{dataKey:bytes(),studioKey:bytes(),origin,verifier,customOrigins:['https://campus.test']});
 async function call(path,method='GET',body,session,owner=visitor,site=origin){
  const res=await run({httpMethod:'POST',headers:{origin:site},body:JSON.stringify({path,method,body,visitor:owner,session})},{CLIENTIP:'192.0.2.1'});
  return [res.statusCode,JSON.parse(res.body)];
 }
 const book='/api/book?path=',admin='/api/studio?op=';
 assert.equal((await call(book+'counts','GET',null,null,visitor,'https://other.test'))[0],403);
+const alternate=await run({httpMethod:'POST',headers:{origin:'https://campus.test'},body:JSON.stringify({path:book+'counts'})},{});
+assert.equal(alternate.statusCode,200);
+assert.equal(alternate.headers['Access-Control-Allow-Origin'],'https://campus.test');
 assert.equal((await call(admin+'list'))[0],401);
 assert.equal((await call(admin+'login','POST',{password:'invalid'}))[0],401);
 const [,login]=await call(admin+'login','POST',{password});

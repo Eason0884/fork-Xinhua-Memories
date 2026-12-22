@@ -25,7 +25,8 @@ app=replace(app,'src="${previewPath(', 'data-cloud-photo="${previewPath(');
 app=replace(app,'src="${photoSource(', 'data-cloud-photo="${photoSource(');
 app=replace(app,'image.src=photoSource(photo.id);','window.projectNetwork.photo(image,photoSource(photo.id));');
 app=replace(app,"notice.textContent='网站已换用新存储。原共享文档仍可阅读，切换前的网站投稿和照片暂时无法显示。';",
- "notice.textContent='旧 Blob 投稿尚待恢复。';const old=document.createElement('a');old.href='https://xinhua-rev.cn/previous#'+route;old.textContent='撤回在原域名提交的内容 ↗';notice.append(' ',old);");
+ "notice.textContent='早期投稿和照片暂未恢复。';if(location.hostname.endsWith('.cloudstatic.cn')){const old=document.createElement('a');old.href='https://xinhua-rev.cn/previous#'+route;old.textContent='撤回在原域名提交的内容 ↗';notice.append(' ',old);}");
+app=replace(app,"if(wall)location.href='https://xinhua-rev.cn/#wall';","if(wall)location.hash='wall';");
 await write('app.js',app);
 let studio=await read('studio/studio.js');
 studio=replace(studio,"history.replaceState(null,'','/studio')","history.replaceState(null,'',location.pathname)");
@@ -41,4 +42,7 @@ studio=replace(studio,"$('download').href=photoUrl(item.id)+'&download=1';","$('
 await write('studio.js',studio);
 await write('network.js',replace(await read('unicloud/browser.js'),'__CLOUD_ENDPOINT__',JSON.stringify(endpoint)));
 await write('summer.webp',await sharp('summer.png').webp({quality:76}).toBuffer());
-for(const file of ['settings.js','plane.svg','OFL.txt','serif.woff2','courtyard.mp3','rain.mp3','afterbell.mp3'])await copyFile(file,join(out,file));
+await write('settings.js',replace(await read('settings.js'),"const url='https://xinhua-rev.cn/'+hash;","const url=new URL('./index.html'+hash,location.href).href;"));
+await mkdir(join(out,'studio'));
+await write('studio/index.html','<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=../studio.html"><title>投稿管理 · Project99</title><a href="../studio.html">打开管理页</a></html>');
+for(const file of ['plane.svg','OFL.txt','serif.woff2','courtyard.mp3','rain.mp3','afterbell.mp3'])await copyFile(file,join(out,file));

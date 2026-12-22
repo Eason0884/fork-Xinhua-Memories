@@ -18,22 +18,22 @@
   "redirects": [
     {
       "source": "/",
-      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/project99/vea84b2d9b7/index.html",
+      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/index.html",
       "permanent": false
     },
     {
       "source": "/index.html",
-      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/project99/vea84b2d9b7/index.html",
+      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/index.html",
       "permanent": false
     },
     {
       "source": "/studio",
-      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/project99/vea84b2d9b7/studio.html",
+      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/studio.html",
       "permanent": false
     },
     {
       "source": "/studio.html",
-      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/project99/vea84b2d9b7/studio.html",
+      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/studio.html",
       "permanent": false
     }
   ],

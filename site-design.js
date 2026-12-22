@@ -9,10 +9,10 @@
   ['.address','tagline','封面副标题'],['.coverLinks .enter:not(.repoLink)','enter','翻开回忆录'],
   ['.repoLink','repo','GitHub 按钮'],['.credit','credit','页脚署名'],['.credit a','author','维护者链接'],
   ['.settingsLaunch','settings','网页设置'],['footer a.tour','tour','校园漫游'],['.write','write','右上角投稿'],
-  ['[data-act="focus"]','focus','只看风景'],['#book','panel','回忆录面板'],['nav','menu','导航胶囊'],
+  ['#musicLaunch','music','音乐入口'],['#book','panel','回忆录面板'],['nav','menu','导航胶囊'],
   ['.yearFolder','folder','年级文件夹'],['#prefs','prefs','设置面板'],['#modal','dialog','对话框']
  ];
- const excluded='#visitorAccount,.ghAuthor,.useGithub,script,style,svg,blockquote,.entry,.print,.viewer,figure,.upload,.thumbs,.error,.privacyText,.check,.progress,[role=status],#toast,#counter,#lens,#songStatus,#sizeValue,#prefsStatus,#shareStatus,#submitted,#uploads,#light,#view,option,output,time';
+ const excluded='#musicRoom,#visitorAccount,.ghAuthor,.useGithub,script,style,svg,blockquote,.entry,.print,.viewer,figure,.upload,.thumbs,.error,.privacyText,.check,.progress,[role=status],#toast,#counter,#lens,#songStatus,#sizeValue,#prefsStatus,#shareStatus,#submitted,#uploads,#light,#view,option,output,time';
  const publishedImages=[['cover','#view img'],['logo','#logo img']].map(([k,sel])=>[k,$(sel),$(sel).getAttribute('src')]);
  const originals=new WeakMap(),styles=new WeakMap(),links=new WeakMap();
  let state={theme:{},elements:{}},items=new Map(),scheduled=false,selection='',picking=false,onPick,onChange;
@@ -146,7 +146,7 @@
  }
  const observer=new MutationObserver(changes=>{
   // Search toggles one hidden attribute per thread. It doesn't change any labels.
-  if(changes.some(c=>c.type==='childList'||!c.target.matches('.entry,.row')))queue();
+  if(changes.some(c=>!c.target.closest?.('#musicRoom')&&(c.type==='childList'||!c.target.matches('.entry,.row'))))queue();
  });
  function watch(){
   observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden']});

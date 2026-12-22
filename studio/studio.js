@@ -49,6 +49,7 @@ for(const [value,name] of Object.entries(labels)){
 function locked(reason){
  sessionVersion++;listVersion++;clearTimeout(previewTimer);
  window.siteEditor?.clear();
+ window.playlistEditor?.clear();
  resetUsage();
  switchPanel(false);
  $('logFilters').reset();
@@ -159,7 +160,7 @@ function filter(keep=active?.id){
 }
 function setBusy(state){
  busy=state;
- for(const id of ['reload','find','filter','logout','place','memo','stage','modelsTab','activityTab','usageTab','designTab'])$(id).disabled=state;
+ for(const id of ['reload','find','filter','logout','place','memo','stage','modelsTab','activityTab','usageTab','designTab','musicTab'])$(id).disabled=state;
 
  if(state)$('save').disabled=$('reset').disabled=true;
 }
@@ -277,7 +278,10 @@ $('export').onclick=()=>{
 const kinds={note:'留言',reply:'回复',wall:'照片墙',photos:'建模投稿 · 私密'};
 const logTime=new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Shanghai'});
 let logVersion=0,logPage=0,filters={},hideIP=()=>{};
-function switchPanel(log,cloud=false,designer=false){
+function switchPanel(log,cloud=false,designer=false,music=false){
+ if(!music)window.playlistEditor?.hide();
+ $('musicAdmin').hidden=!music;
+ $('musicTab').setAttribute('aria-pressed',String(music));
  $('designer').hidden=!designer;
  $('designTab').setAttribute('aria-pressed',String(designer));
  hideIP();
@@ -286,11 +290,11 @@ function switchPanel(log,cloud=false,designer=false){
  $('events').replaceChildren();
  $('logStatus').textContent='';
  $('pager').hidden=true;
- $('models').hidden=log||cloud||designer;
+ $('models').hidden=log||cloud||designer||music;
  $('usage').hidden=!cloud;
  $('usageTab').setAttribute('aria-pressed',String(cloud));
  $('activity').hidden=!log;
- $('modelsTab').setAttribute('aria-pressed',String(!log&&!cloud&&!designer));
+ $('modelsTab').setAttribute('aria-pressed',String(!log&&!cloud&&!designer&&!music));
  $('activityTab').setAttribute('aria-pressed',String(log));
  if(log)searchLog();
 }

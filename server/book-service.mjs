@@ -161,6 +161,7 @@ export function handle(db,secret,studioKey,visitors){
    }
    if(method==='DELETE'&&/^notes\/[1-9]\d{0,14}$/.test(path))return send(await remove(db,Number(path.slice(6)),user.owner));
    requireValue(method==='GET','请求无效。',405);
+   if(path==='playlist')return send(db.readPlaylist?(await db.readPlaylist()).tracks:[]);
    if(path==='design'){
     const design=db.readDesign?(await db.readDesign()).design:{elements:{},theme:{}};
     return send(design);

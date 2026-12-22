@@ -7,11 +7,11 @@
 <title>Project99</title>
 <link rel="icon" href="./plane.svg">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./cover.woff2">
-<link rel="stylesheet" href="./book.css?v=1222h">
+<link rel="stylesheet" href="./book.css?v=1222i">
 <script defer src="./network.js?v=1222g"></script>
-<script defer src="./app.js?v=1222g"></script>
-<script defer src="./settings.js"></script>
-<script defer src="./site-design.js?v=1222h"></script>
+<script defer src="./app.js?v=1222i"></script>
+<script defer src="./settings.js?v=1222j"></script>
+<script defer src="./site-design.js?v=1222i"></script>
 </head>
 <body>
 <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -32,8 +32,6 @@
 <symbol id="photo" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 17 6-6 5 5 3-3 5 5"/><circle cx="16.5" cy="8.5" r="1.3"/></symbol>
 <symbol id="reply" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6m-6-6h10q8 0 8 9"/></symbol>
 <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M11 11h1v5h1M12 7.5v.3"/></symbol>
-<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
-<symbol id="exit" viewBox="0 0 24 24"><path d="M9 4v5H4m11-5v5h5M4 15h5v5m11-5h-5v5"/></symbol>
 <symbol id="folder" viewBox="0 0 24 24"><path d="M2.5 7V5a2 2 0 0 1 2-2h5l3 3h7a2 2 0 0 1 2 2v1M2.5 9.5h19l-1 9a2 2 0 0 1-2 1.8h-13a2 2 0 0 1-2-1.8z"/></symbol>
 </defs></svg>
 <div id="view" aria-hidden="true"><picture>
@@ -90,11 +88,11 @@ SOFTWARE.
 <div class="footTools">
 <button class="glass tour settingsLaunch" data-act="settings" aria-haspopup="dialog"><svg><use href="#sliders"/></svg>网页设置</button>
 <a href="https://foamfish01.github.io/Xinhua-Rebuild/" class="glass tour" target="_blank" rel="noopener noreferrer"><svg><use href="#compass"/></svg>校园漫游<svg class="out"><use href="#arrow"/></svg></a>
-<button class="glass circle" data-act="focus" title="只看风景" aria-label="只看风景"><svg><use href="#expand"/></svg></button></div>
+<button class="glass circle" id="musicLaunch" data-act="music" title="音乐" aria-label="音乐" aria-haspopup="dialog"><svg><use href="#music"/></svg></button></div>
 </footer>
 </main>
 <main id="book" hidden tabindex="-1"></main>
-<button hidden id="nowPlaying" class="glass circle" data-act="settings" aria-label="正在播放，打开网页设置" aria-haspopup="dialog"><svg><use href="#music"/></svg></button>
+<button hidden id="nowPlaying" class="glass circle" data-act="music" aria-label="打开音乐播放器" aria-haspopup="dialog"><svg><use href="#music"/></svg></button>
 <dialog id="preferences" aria-labelledby="prefsTitle">
  <div class="line"><h2 id="prefsTitle">网页设置</h2><button class="round" id="closePrefs" aria-label="关闭设置" autofocus><svg><use href="#close"/></svg></button></div>
  <div class="readingSample" aria-label="留言效果预览">
@@ -117,19 +115,7 @@ SOFTWARE.
   </div>
  </div>
  <div class="prefRow resetRow"><small id="prefsStatus">阅读设置保存在本机</small><button id="resetReading">恢复默认</button></div>
- <div class="musicPanel">
-  <div class="prefRow"><label for="track">点歌</label><button id="localSong">本机选歌</button><input type="file" id="audioFile" accept="audio/*" hidden></div>
-  <div class="player">
-   <button id="toggleSong" aria-label="播放"><svg><use href="#play"/></svg></button>
-   <select id="track" aria-label="选择曲目">
-    <option value="courtyard">天井的风</option>
-    <option value="rain">雨落马场道</option>
-    <option value="afterbell">放学以后</option>
-   </select>
-   <button id="nextSong" class="round" aria-label="下一首"><svg><use href="#skip"/></svg></button>
-  </div>
-  <small id="songStatus" role="status">轻音乐循环播放，本机歌曲不会上传</small>
- </div>
+ <button class="musicLink" data-act="music" aria-haspopup="dialog"><svg><use href="#music"/></svg>打开音乐播放器<svg><use href="#chev"/></svg></button>
  <button class="main" id="shareSite"><svg><use href="#share"/></svg>一键分享</button>
  <small id="shareStatus" role="status"></small>
  <input type="text" id="shareLink" hidden readonly aria-label="复制分享链接">

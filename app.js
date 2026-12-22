@@ -94,7 +94,7 @@ function alertUser(message){
 }
 function popup(label,content,zoom=false){
  modal.classList.toggle('zoom',zoom);
- modal.innerHTML=`<div class="line"><h2 id="modalTitle">${safe(label)}</h2><button class="round" data-act="close" aria-label="关闭">${icon('close')}</button></div>${content}`;
+ modal.innerHTML=`<div class="line"><h2 id="modalTitle">${safe(label)}</h2><button class="${zoom?'glass bubble':'round'}" data-act="close" aria-label="关闭">${icon('close')}</button></div>${content}`;
  modal.showModal();
 }
 // Only cache successful public text threads and counts, within this open tab.
@@ -378,7 +378,6 @@ async function render(reset=true,next=location.hash.slice(1)){
  if(published&&$('#openLive'))$('#openLive').href='https://xinhua-rev.cn/#'+route;
  if(modal.open)modal.close();
  const index=route==='home';
- focusMode(false);
  $('#home').hidden=!index;
  book.hidden=index;
  document.body.classList.toggle('inside',!index);
@@ -602,8 +601,8 @@ function wallPage(notes){
 function viewWall(index){
  if(!wallPictures[index])return;
  popup('照片墙',`<div class="viewer"><img alt="校园照片"><div class="viewerBar">
- <button class="round" aria-label="上一张" id="previous">${icon('chev')}</button>
- <span role="status"></span><button class="round" aria-label="下一张" id="nextPhoto">${icon('chev')}</button></div><p></p></div>`,true);
+ <button class="glass bubble" aria-label="上一张" id="previous">${icon('chev')}</button>
+ <span role="status"></span><button class="glass bubble" aria-label="下一张" id="nextPhoto">${icon('chev')}</button></div><p></p></div>`,true);
  const viewer=$('.viewer'),image=viewer.querySelector('img'),total=wallPictures.length;
  function show(delta){
   index=(index+delta+total)%total;
@@ -686,14 +685,6 @@ function removeEntry(id){
   catch(e){$('#modal .error').textContent=e.message}
  };
 }
-function focusMode(on){
- document.body.classList.toggle('focus',on);
- for(const el of $$('header,.headline,.tour,.credit'))el.inert=on;
- const btn=$('[data-act=focus]');
- btn.innerHTML=icon(on?'exit':'expand');
- btn.title=on?'返回封面':'只看风景';
- btn.setAttribute('aria-label',btn.title);
-}
 document.addEventListener('click',e=>{
  const trigger=e.target.closest('[data-act]');
  if(!trigger||busy)return;
@@ -708,7 +699,6 @@ document.addEventListener('click',e=>{
   case 'about':
    popup(title,`<p>天津市新华中学 2026 届的非官方回忆录。收录同学们共同写下的 18 个话题、食堂专题和 13 个班的文字记录。部分姓名和联系方式已做隐去处理。</p><p>${published?'这是公开阅读版，草稿仅保存在当前浏览器，暂不接收新投稿。':local?'本机体验版，投稿仅保存在本机。':'新留言和回复对访客公开，照片投稿单独交给建模者。'}请只分享自己的故事，替同学保管好隐私。</p><small>由 <a href="https://github.com/Foamfish01" target="_blank" rel="noopener noreferrer">Foamfish01</a> 创建。封面基于 <a href="https://github.com/Foamfish01/Xinhua-Rebuild" target="_blank" rel="noopener noreferrer">Xinhua-Rebuild</a> 的新华楼模型创作，采用 AI 绘制，按 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> 分享。</small>`);
    break;
-  case 'focus':focusMode(!document.body.classList.contains('focus'));break;
   case 'retry':forgetReads();render();break;
   case 'close':modal.close();break;
   case 'writeHere':if(Object.hasOwn(boards,route))compose(null,route);break;
@@ -720,7 +710,6 @@ document.addEventListener('click',e=>{
   case 'zoom':popup(trigger.querySelector('img').alt,`<img alt="照片大图" src="${photoSource(id)}">`,true);break;
  }
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape')focusMode(false)});
 modal.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
 modal.addEventListener('close',()=>{if(!modal.open)modal.replaceChildren()});
 modal.addEventListener('click',e=>{
@@ -734,7 +723,7 @@ function move(now){
  raf=0;
  const sample=pointer;
  pointer=null;
- if(reduce.matches||document.hidden||drag||modal.open||$('#prefs')?.open)return;
+ if(reduce.matches||document.hidden||drag||modal.open||$('#preferences').open||$('#musicRoom')?.open)return;
  // Read geometry once per frame, then update only the two visible effects.
  const b=sample?.glass?.getBoundingClientRect();
  if(sample&&route==='home'){
@@ -758,7 +747,7 @@ function move(now){
 }
 let targetX=0,targetY=0;
 document.addEventListener('pointermove',e=>{
- if(e.pointerType!=='mouse'||reduce.matches||drag||modal.open)return;
+ if(e.pointerType!=='mouse'||reduce.matches||drag||modal.open||$('#musicRoom')?.open)return;
  const glass=e.target.closest('.glass');
  if(!glass&&route!=='home')return;
  pointer={x:e.clientX,y:e.clientY,glass};

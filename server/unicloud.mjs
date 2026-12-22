@@ -141,6 +141,13 @@ export function connectCloud(config,master,request=transport){
  const db={
   async readVisitorApp(){return (await read('visitor-auth'))?.data||null},
   async createVisitorApp(app){return write('visitor-auth',app,null)},
+  async readPlaylist(){
+   const doc=await read('playlist');
+   return doc?{...doc.data,etag:doc.etag}:{tracks:[],version:0,etag:null};
+  },
+  async savePlaylist({tracks,version,etag}){
+   return write('playlist',{tracks,version},etag);
+  },
   async readDesign(){
    const doc=await read('design');
    return doc?{...doc.data,etag:doc.etag}:{design:{elements:{},theme:{}},version:0,etag:null};

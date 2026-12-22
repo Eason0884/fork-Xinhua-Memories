@@ -4,7 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>投稿管理 · Project99</title>
-<link rel="icon" href="/plane.svg"><link rel="stylesheet" href="/studio.css?v=1222g"><script defer src="/network.js?v=1222g"></script><script defer src="/studio.js?v=1222g"></script><script defer src="/site-editor.js?v=1222h"></script>
+<link rel="icon" href="/plane.svg"><link rel="stylesheet" href="/studio.css?v=1222i"><script defer src="/network.js?v=1222g"></script><script defer src="/studio.js?v=1222i"></script><script defer src="/site-editor.js?v=1222h"></script>
+<script defer src="/music-admin.js?v=1222i"></script>
 </head>
 <body>
 <main>
@@ -20,9 +21,25 @@
 </form>
 </section>
 <section id="desk" hidden>
-<nav aria-label="管理栏目"><button id="modelsTab" aria-controls="models" aria-pressed="true">建模投稿</button><button id="activityTab" aria-controls="activity" aria-pressed="false">网站日志</button><button id="usageTab" aria-pressed="false" aria-controls="usage">云用量</button><button id="designTab" aria-pressed="false" aria-controls="designer">网站编辑</button></nav>
+<nav aria-label="管理栏目"><button id="modelsTab" aria-controls="models" aria-pressed="true">建模投稿</button><button id="activityTab" aria-controls="activity" aria-pressed="false">网站日志</button><button id="usageTab" aria-pressed="false" aria-controls="usage">云用量</button><button id="designTab" aria-pressed="false" aria-controls="designer">网站编辑</button><button id="musicTab" aria-controls="musicAdmin" aria-pressed="false">歌单管理</button></nav>
 <button hidden id="cloudAlert"></button>
 <details id="visitorRegistration"><summary>GitHub 访客登录</summary><p id="registrationStatus" role="status"></p><button class="primary" id="registerVisitor" disabled>前往 GitHub 启用</button></details>
+<section id="musicAdmin" hidden>
+ <div class="songAdminHead"><h1>歌单管理</h1><button id="reloadSongs">刷新歌单</button></div>
+ <form id="addSong">
+  <label for="songLink">网易云音乐单曲链接或歌曲 ID</label>
+  <div class="songInput"><input type="text" id="songLink" maxlength="1200" required autocomplete="off" placeholder="粘贴分享链接，或输入歌曲 ID"><button class="primary" id="checkSong">检测并加入</button></div>
+  <div class="songInput songNames">
+   <label>歌名<input id="adminSongTitle" maxlength="90" placeholder="自动读取，可手动填写"></label>
+   <label>歌手<input id="adminSongArtist" maxlength="90" placeholder="自动读取，可手动填写"></label>
+  </div>
+  <p class="help">检测时会短暂播放。通过后直接加入公开歌单，访客从网易云播放。请只添加允许公开分享的歌曲。</p>
+ </form>
+ <p id="trackNotice" role="status"></p>
+ <h2>公开歌单 <span id="adminTrackCount"></span></h2>
+ <div id="adminTracks"></div>
+ <p class="help">访客还可以播放站内的《天井的风》《雨落马场道》《放学以后》，或选择自己的本机音乐。</p>
+</section>
 <section id="designer" hidden>
  <div class="designTop"><div><h1>网站编辑</h1><p id="designStatus" role="status">载入当前版本…</p></div>
   <div class="designActions"><button id="designReload">重新载入</button><button id="designUndo">撤销</button><button id="designReset">恢复默认</button><button class="primary" id="designPublish" disabled>发布到网站</button></div>

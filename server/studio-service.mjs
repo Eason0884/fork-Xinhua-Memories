@@ -4,6 +4,7 @@ import {githubFlow,studioHost as host} from './github.mjs';
 import {usage,parsePlan} from './usage.mjs';
 import sharp from 'sharp';
 import {activityPage,readAddress} from './activity.mjs';
+import {lookupSong,updatePlaylist} from './playlist.mjs';
 import {validDesign} from './design.mjs';
 import {passwordGate,passwordCookie} from './studio-password.mjs';
 
@@ -131,6 +132,20 @@ export function makeStudio({visitors,db=storage,auth=sessions,key=process.env.ME
    if(op==='visitorSetup'&&visitors){
     try{return send(await visitors.configure(req.siteOrigin,headers.cookie,method==='POST'?body:null))}
     catch(e){return send({error:e.visitorError?e.message:'无法连接 GitHub，请稍后再试。'},400)}
+   }
+   if(op==='trackInfo'&&method==='POST'){
+    const song=await lookupSong(body?.link).catch(()=>null);
+    check(song,400,'请粘贴网易云音乐的单曲链接或歌曲 ID。短链接打不开时请改用完整链接。');
+    return send(song);
+   }
+   if(op==='playlist'){
+    check(db.readPlaylist&&db.savePlaylist,503,'歌单存储未连接。');
+    const {tracks,version,etag}=await db.readPlaylist();
+    if(method==='GET')return send({tracks,version});
+    check(body?.version===version,409,'歌单已变动，请刷新歌单再试。');
+    const next={tracks:updatePlaylist(tracks,body,check),version:version+1};
+    check(await db.savePlaylist({...next,etag}),409,'歌单已变动，请刷新歌单再试。');
+    return send(next);
    }
    if(op==='design'){
     check(db.readDesign&&db.saveDesign,503,'此环境没有连接网站编辑存储。');

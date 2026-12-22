@@ -1,0 +1,9 @@
+{
+  "name": "project99-unicloud",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "jpeg-js": "0.4.4"
+  }
+}

@@ -17,16 +17,30 @@
   },
   "redirects": [
     {
+      "source": "/",
+      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/project99/vea84b2d9b7/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/index.html",
+      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/project99/vea84b2d9b7/index.html",
+      "permanent": false
+    },
+    {
       "source": "/studio",
-      "has": [{"type":"host","value":"xinhua-memories.vercel.app"}],
-      "destination": "https://xinhua-rev.cn/studio",
+      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/project99/vea84b2d9b7/studio.html",
+      "permanent": false
+    },
+    {
+      "source": "/studio.html",
+      "destination": "https://env-00jy77lrniop-static.normal.cloudstatic.cn/project99/vea84b2d9b7/studio.html",
       "permanent": false
     }
   ],
   "rewrites": [
     {
-      "source": "/studio",
-      "destination": "/studio.html"
+      "source": "/previous",
+      "destination": "/index.html"
     }
   ],
   "headers": [

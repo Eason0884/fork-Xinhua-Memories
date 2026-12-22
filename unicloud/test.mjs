@@ -36,7 +36,7 @@ async function githubRequest(url,params){
 }
 const run=application(cloud,{githubRequest,dataKey:bytes(),studioKey:bytes(),origin,verifier,customOrigins:['https://campus.test']});
 async function call(path,method='GET',body,session,owner=visitor,site=origin){
- const res=await run({httpMethod:'POST',headers:{origin:site},body:JSON.stringify({path,method,body,visitor:owner,session})},{CLIENTIP:'192.0.2.1'});
+ const res=await run({httpMethod:'POST',headers:{origin:site},body:JSON.stringify({path,method,body,visitor:owner,session})},{CLIENTIP:'120.24.78.68'});
  return [res.statusCode,JSON.parse(res.body)];
 }
 const book='/api/book?path=',admin='/api/studio?op=';
@@ -65,13 +65,24 @@ assert.equal((await call(admin+'design'))[0],401);
 const addSong={action:'add',version:0,id:'1337',title:'校园测试',artist:'测试',duration:150,cover:''};
 assert.equal((await call(admin+'playlist','POST',addSong))[0],401);
 assert.equal((await call(admin+'trackInfo','POST',{link:'1337'}))[0],401);
-assert.deepEqual((await call(book+'playlist'))[1],[]);
+const ids=async()=> (await call(book+'playlist'))[1].map(t=>t.id);
+assert.deepEqual(await ids(),['courtyard','rain','afterbell']);
 assert.equal((await call(admin+'playlist','POST',addSong,session))[0],200);
 assert.equal((await call(admin+'playlist','POST',addSong,session))[0],409);
 assert.equal((await call(admin+'playlist','GET',null,session))[1].version,1);
-assert.deepEqual((await call(book+'playlist'))[1],[{id:'1337',title:'校园测试',artist:'测试',duration:150,cover:''}]);
+assert.deepEqual(await ids(),['courtyard','rain','afterbell','1337']);
 assert.equal((await call(admin+'playlist','POST',{action:'remove',id:'1337',version:1},session))[0],200);
-assert.deepEqual((await call(book+'playlist'))[1],[]);
+assert.deepEqual(await ids(),['courtyard','rain','afterbell']);
+let ver=2;
+const editTrack=async(action,id,fields={})=>assert.equal((await call(admin+'playlist','POST',{action,id,version:ver++,...fields},session))[0],200);
+await editTrack('move','rain',{to:0});
+await editTrack('rename','rain',{title:'雨声',artist:'校园'});
+assert.equal((await call(book+'playlist'))[1][0].title,'雨声');
+for(const id of await ids())await editTrack('remove',id);
+assert.deepEqual(await ids(),[]);
+await editTrack('restore','rain');
+assert.deepEqual(await ids(),['rain']);
+assert.equal((await call(book+'playlist'))[1][0].title,'雨声');
 const design={theme:{teal:'#186760'},elements:{title:{text:'演示站点'},tagline:{text:'第一行\n\n第二段 <原样显示>'},repo:{url:'https://github.com/'}}};
 assert.equal((await call(admin+'design','POST',{design,version:0}))[0],401);
 assert.equal((await call(admin+'design','POST',{design,version:0},session))[0],200);
@@ -110,8 +121,10 @@ const plainId=(await call(book+'notes','POST',anonymous))[1].id;
 assert.equal((await call(book+'board/t6'))[1].at(-1).github,undefined);
 assert.equal((await call(book+'notes/'+plainId,'DELETE'))[0],200);
 const data='data:image/jpeg;base64,'+jpeg.encode({data:Buffer.alloc(640*480*4,200),width:640,height:480}).data.toString('base64');
+assert.equal((await call(admin+'wall','POST',{}))[0],401);
+assert.equal((await call(admin+'moderate','POST',{}))[0],401);
 for(const board of ['photos','wall','c1']){
- const [created,note]=await call(book+'notes','POST',{board,content:'sample',auditNotice:true,permission:true,publicWall:true,photos:[{location:'sample',data}]});
+ const [created,note]=await call(book+'notes','POST',{board,content:'sample',auditNotice:'submission',permission:true,publicWall:true,photos:[{location:'sample',data}]});
  assert.equal(created,201);
  const list=(await call(book+'board/'+board))[1];
  const id=list.find(row=>row.id===note.id).photos[0].id;
@@ -119,6 +132,36 @@ for(const board of ['photos','wall','c1']){
  const picture=(await call(admin+'activityPhoto&id='+id+'&thumb=1','GET',null,session))[1];
  assert(jpeg.decode(Buffer.from(picture.jpeg,'base64')).width>0);
  assert.equal((await call(admin+'activity','POST',{},session))[1].total,1);
+ const logQuery={withAddresses:true};
+ assert.equal((await call(admin+'activity','POST',logQuery))[0],401);
+ const logged=(await call(admin+'activity','POST',logQuery,session))[1].items[0];
+ assert.equal(logged.id,note.id);
+ assert.match(logged.region,/广东省.*深圳市/);
+ assert(Number.isFinite(Date.parse(logged.stamp)));
+ const addr=admin+'address';
+ assert.equal((await call(addr,'POST',{id:note.id}))[0],401);
+ assert.match((await call(addr,'POST',{id:note.id},session))[1].region,/广东省.*深圳市/);
+ const wall=async()=> (await call(admin+'wall','POST',{},session))[1];
+ const change=async(action,version,confirmed=false)=> (await call(admin+'moderate','POST',{action,selection:[{id,version}],confirmed},session))[0];
+ assert.equal((await wall()).total,board==='wall'?1:0);
+ assert.equal(await change('hide',0),board==='wall'?200:409);
+ if(board==='wall'){
+  assert.equal((await wall()).hidden,1);
+  assert.equal((await call(book+'board/wall','GET',null,null,bytes()))[1].length,0);
+  assert.equal((await call(book+'photo/'+id,'GET',null,null,bytes()))[0],404);
+  assert.equal((await call(book+'photo/'+id+'&thumb=1','GET',null,null,bytes()))[0],404);
+  assert.equal((await call(book+'board/wall'))[1][0].photos[0].hidden,true);
+  assert.equal(await change('restore',0),409);
+  assert.equal(await change('restore',1),200);
+  assert.equal((await call(book+'photo/'+id,'GET',null,null,bytes()))[0],200);
+  assert.equal(await change('delete',2,true),409);
+  assert.equal(await change('hide',2),200);
+  assert.equal(await change('delete',3),400);
+  assert.equal(await change('delete',3,true),200);
+  assert.equal((await wall()).total,0);
+  assert.equal(files.size,0);
+  continue;
+ }
  assert.equal((await call(book+'notes/'+note.id,'DELETE',null,null,bytes()))[0],404);
  assert.equal((await call(book+'notes/'+note.id,'DELETE'))[0],200);
  assert.equal(files.size,0);

@@ -45,7 +45,7 @@
   const styles=new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=reject});
   document.head.append(link);
   try{
-   const [module]=await Promise.all([import('./music.js?v=1222j'),styles]);
+   const [module]=await Promise.all([import('./music.js?v=1222r'),styles]);
    room=module.createRoom(mode==='live'?()=>api('playlist'):null);
    if(!document.querySelector('dialog[open]'))room.open();
   }catch{
@@ -66,7 +66,7 @@
  const feedback=byId('shareStatus'),fallback=byId('shareLink');
  byId('shareSite').onclick=async()=>{
   // Share only the public section, never a query string or a local draft.
-  const hash=/^#(c\d+|t\d+|food)$/.test(location.hash)?location.hash:'';
+  const hash=/^#(c\d+|t\d+|food|wall)(?:\/post\/[1-9]\d{0,14}(?:\/photo\/[1-9]\d{0,14})?)?$/.test(location.hash)?location.hash:'';
   const url='https://xinhua-rev.cn/'+hash;
   feedback.textContent='';
   fallback.hidden=true;

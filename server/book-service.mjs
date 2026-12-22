@@ -1,5 +1,6 @@
 import {randomBytes,createHash,createHmac} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {playlistView} from './playlist.mjs';
 import {limits} from './usage.mjs';
 import sharp from 'sharp';
 import {attachAddress} from './activity.mjs';
@@ -32,8 +33,10 @@ function identity(req,res,secret){
  return {owner:sha(id),bucket};
 }
 function present(notes,board,owner){
- const visible=notes.filter(n=>n.board===board&&(board!==locationOnly||owner===n.owner));
- const card=n=>({id:n.id,parent:n.parent,content:n.content,...(n.github?{github:n.github}:{}),...(n.signature?{signature:n.signature}:{}),stamp:n.stamp,mine:n.owner===owner,photos:n.photos.map(({id,location})=>({id,location})),replies:[]});
+ const visible=notes.filter(n=>n.board===board&&(board!==locationOnly||owner===n.owner))
+  .map(n=>board==='wall'?{...n,photos:n.photos.filter(p=>!p.hidden||owner===n.owner)}:n)
+  .filter(n=>board!=='wall'||n.photos.length);
+ const card=n=>({id:n.id,parent:n.parent,content:n.content,...(n.github?{github:n.github}:{}),...(n.signature?{signature:n.signature}:{}),stamp:n.stamp,mine:n.owner===owner,photos:n.photos.map(({id,location,hidden})=>({id,location,...(hidden?{hidden:true}:{})})),replies:[]});
  const roots=visible.filter(n=>!n.parent).map(card);
  const page=board===locationOnly||board==='wall'?roots.reverse():structuredClone(original[board]||[]).concat(roots);
  const byId=new Map(page.map(n=>[n.id,n]));
@@ -118,7 +121,7 @@ async function create(db,input,{owner,bucket},address,studioKey,visitors){
   try{note.github=visitors.author(owner,input.githubToken);note.signature=note.github.name}
   catch{throw new RequestError(401,'GitHub 登录已过期，请重新登录或选择其他署名方式。')}
  }
- if(input.auditNotice===true)attachAddress(note,address,studioKey);
+ if(input.auditNotice===true||input.auditNotice==='submission')attachAddress(note,address,studioKey);
  const pictures=[];
  let data=await db.read();
  approve(structuredClone(data),note,bucket);
@@ -190,7 +193,7 @@ export function handle(db,secret,studioKey,visitors){
    }
    if(method==='DELETE'&&/^notes\/[1-9]\d{0,14}$/.test(path))return send(await remove(db,Number(path.slice(6)),user.owner));
    requireValue(method==='GET','请求无效。',405);
-   if(path==='playlist')return send(db.readPlaylist?(await db.readPlaylist()).tracks:[]);
+   if(path==='playlist')return send(playlistView(db.readPlaylist?await db.readPlaylist():{}).tracks);
    if(path==='design'){
     const design=db.readDesign?(await db.readDesign()).design:{elements:{},theme:{}};
     return send(design);
@@ -222,7 +225,7 @@ export function handle(db,secret,studioKey,visitors){
    }
    if(/^photo\/[1-9]\d{0,14}$/.test(path)){
     const id=Number(path.slice(6));
-    const visible=notes.some(n=>(n.board!==locationOnly||n.owner===user.owner)&&n.photos.some(p=>p.id===id));
+    const visible=notes.some(n=>(n.board!==locationOnly||n.owner===user.owner)&&n.photos.some(p=>p.id===id&&(!p.hidden||n.owner===user.owner)));
     if(visible){
      const thumb=new URL(req.url,'https://localhost').searchParams.has('thumb');
      const bytes=await db.photo(id,thumb);

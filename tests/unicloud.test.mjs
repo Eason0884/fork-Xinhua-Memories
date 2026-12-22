@@ -104,7 +104,10 @@ assert(Number.isSafeInteger(randomPick.id));
 assert(!JSON.stringify([...rows.values()]).includes(message));
 await assert.rejects(connectCloud(config,bytes(),mock).db.read());
 const first=await db.read(),second=await db.read();
+first.notes[0].stamp='2001-02-03T00:00:00Z';
+first.notes[0].address='opaque-test-record';
 first.plan={expiry:'2027-02-28'};assert(await db.commit(first));assert(!await db.commit(second));
+assert.equal((await db.read()).notes[0].address,'opaque-test-record');
 const jpeg=await sharp({create:{width:900,height:540,channels:3,background:'green'}}).jpeg().toBuffer();
 const picture={location:'fixture',data:'data:image/jpeg;base64,'+jpeg.toString('base64')};
 for(const board of ['photos','wall']){

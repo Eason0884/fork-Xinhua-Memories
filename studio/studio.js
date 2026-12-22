@@ -160,7 +160,7 @@ function filter(keep=active?.id){
 }
 function setBusy(state){
  busy=state;
- for(const id of ['reload','find','filter','logout','place','memo','stage','modelsTab','activityTab','usageTab','designTab','musicTab'])$(id).disabled=state;
+ for(const id of ['reload','find','filter','logout','place','memo','stage','modelsTab','wallTab','activityTab','usageTab','designTab','musicTab'])$(id).disabled=state;
 
  if(state)$('save').disabled=$('reset').disabled=true;
 }
@@ -278,24 +278,26 @@ $('export').onclick=()=>{
 };
 const kinds={note:'留言',reply:'回复',wall:'照片墙',photos:'建模投稿 · 私密'};
 const logTime=new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Shanghai'});
-let logVersion=0,logPage=0,filters={},hideIP=()=>{};
-function switchPanel(log,cloud=false,designer=false,music=false){
+let logVersion=0,logPage=0,filters={},showAddresses=true;
+function switchPanel(log,cloud=false,designer=false,music=false,wall=false){
+ if(!wall)window.wallEditor?.clear();
+ $('wallAdmin').hidden=!wall;
+ $('wallTab').setAttribute('aria-pressed',String(wall));
  if(!music)window.playlistEditor?.hide();
  $('musicAdmin').hidden=!music;
  $('musicTab').setAttribute('aria-pressed',String(music));
  $('designer').hidden=!designer;
  $('designTab').setAttribute('aria-pressed',String(designer));
- hideIP();
  logVersion++;
  filters={};
  $('events').replaceChildren();
  $('logStatus').textContent='';
  $('pager').hidden=true;
- $('models').hidden=log||cloud||designer||music;
+ $('models').hidden=log||cloud||designer||music||wall;
  $('usage').hidden=!cloud;
  $('usageTab').setAttribute('aria-pressed',String(cloud));
  $('activity').hidden=!log;
- $('modelsTab').setAttribute('aria-pressed',String(!log&&!cloud&&!designer&&!music));
+ $('modelsTab').setAttribute('aria-pressed',String(!log&&!cloud&&!designer&&!music&&!wall));
  $('activityTab').setAttribute('aria-pressed',String(log));
  if(log)searchLog();
 }
@@ -305,47 +307,57 @@ function element(tag,text,style){
  if(style)el.className=style;
  return el;
 }
-function addressControl(item){
- if(!item.hasIP)return element('small','IP 未记录或已过期');
- const button=element('button','查看 IP','address');
- button.onclick=async()=>{
-  const showing=button.getAttribute('aria-expanded')==='true';
-  hideIP();
-  if(showing)return;
-  let timer;
-  const close=()=>{
-   clearTimeout(timer);
-   button.textContent='查看 IP';
-   button.setAttribute('aria-expanded','false');
-   hideIP=()=>{};
-  };
-  hideIP=close;
-  button.setAttribute('aria-expanded','true');
-  button.textContent='读取中…';
-  try{
-   const {ip}=await api('address',{id:item.id});
-   if(hideIP!==close)return;
-   button.textContent='IP '+ip+' · 收起';
-  }catch(e){
-   if(hideIP!==close)return;
-   button.textContent=e.message;
-  }
-  timer=setTimeout(close,15000);
- };
- return button;
+$('toggleLogAddresses').onclick=()=>{
+ showAddresses=!showAddresses;
+ $('toggleLogAddresses').textContent=showAddresses?'隐藏 IP 和地区':'显示 IP 和地区';
+ loadLog(logPage);
+};
+async function locateModel(id){
+ if(!id||!mayLeave())return;
+ const version=logVersion;
+ if(!items.some(p=>p.id===id))await enter();
+ if(version!==logVersion)return;
+ if(!items.some(p=>p.id===id)){
+  $('logStatus').textContent='暂时无法找到该建模照片，请刷新日志确认是否已撤回。';
+  return;
+ }
+ query=$('find').value='';status=$('filter').value='';
+ switchPanel(false);
+ filter(id);
+ $('view').focus({preventScroll:true});
+ $('view').scrollIntoView({block:'center'});
 }
-function eventCard(item){
+function logLink(item,text,photo){
+ const privatePhoto=item.board==='photos';
+ const link=element(privatePhoto?'button':'a',text,'logLink');
+ if(privatePhoto){
+  link.type='button';
+  link.onclick=()=>locateModel(photo||item.photos[0]?.id);
+ }else{
+  link.href='./index.html#'+item.board+'/post/'+item.id+(photo?'/photo/'+photo:'');
+  link.target='_blank';link.rel='noopener noreferrer';
+ }
+ return link;
+}
+function eventCard({ip,region,...item}){
  const card=element('article'),head=element('div','','row');
  const board=item.board;
  const section=board.startsWith('c')?'2026 届 '+board.slice(1)+' 班':board.startsWith('t')?'话题 '+board.slice(1):board==='food'?'食堂专题':'';
  const visitor=element('button','匿名 '+item.visitor,'visitor');
  visitor.title='查看这个浏览器的投稿';
  visitor.onclick=()=>{$('logQuery').value=item.visitor;searchLog()};
- head.append(element('strong',[kinds[item.type],section].filter(Boolean).join(' · ')),visitor,element('time',logTime.format(new Date(item.stamp))));
+ const jump=logLink(item,[kinds[item.type],section].filter(Boolean).join(' · '));
+ jump.append(element('span',item.board==='photos'?'查看投稿 →':'查看原文 ↗'));
+ head.append(jump,visitor,element('time',logTime.format(new Date(item.stamp))));
  card.append(head);
- if(item.quote)card.append(element('blockquote',item.quote));
- if(item.signature)card.append(element('strong',(item.github?'GitHub @'+item.github+' · ':'署名 · ')+item.signature));
- if(item.content)card.append(element('p',item.content));
+ if(item.quote||item.signature||item.content){
+  const body=logLink(item,'');
+  body.classList.add('logBody');
+  if(item.quote)body.append(element('span',item.quote,'logQuote'));
+  if(item.signature)body.append(element('strong',(item.github?'GitHub @'+item.github+' · ':'署名 · ')+item.signature));
+  if(item.content)body.append(element('span',item.content,'logText'));
+  card.append(body);
+ }
  if(item.photos.length){
   const details=element('details');
   details.append(element('summary','查看 '+item.photos.length+' 张照片'));
@@ -360,7 +372,14 @@ function eventCard(item){
    view.append(img);
    if(p.location)view.append(element('small',p.location));
    view.onclick=()=>{$('full').src=url;$('large').showModal()};
-   gallery.append(view);
+   const tile=element('div','','logPhoto');
+   tile.append(view,logLink(item,item.board==='photos'?'查看建模投稿 →':'定位这张照片 ↗',p.id));
+   if(item.board==='wall'){
+    const manage=element('button','管理此图 →','logLink');
+    manage.onclick=()=>window.wallEditor.openPhoto(p.id);
+    tile.append(manage);
+   }
+   gallery.append(tile);
   }
   details.ontoggle=()=>{
    if(details.open)for(const img of gallery.querySelectorAll('img:not([src])'))img.src=img.dataset.src;
@@ -368,17 +387,16 @@ function eventCard(item){
   details.append(gallery);
   card.append(details);
  }
- card.append(addressControl(item));
+ if(showAddresses)card.append(element('small',ip?'IP '+ip+' · 网络地区 '+(region||'未知'):item.hasIP?'IP 读取失败':'未留存 IP','logAddress'));
  return card;
 }
 async function loadLog(page){
  const version=++logVersion;
- hideIP();
  $('events').replaceChildren();
  $('pager').hidden=true;
  $('logStatus').textContent='正在读取…';
  try{
-  const {items,total,pages}=await api('activity',{...filters,page});
+  const {items,total,pages}=await api('activity',{...filters,page,withAddresses:showAddresses});
   if(version!==logVersion)return;
   if(page&&page>=pages)return loadLog(Math.max(0,pages-1));
   logPage=page;
@@ -600,7 +618,6 @@ $('refreshLog').onclick=searchLog;
 $('prevPage').onclick=()=>loadLog(logPage-1);
 $('nextPage').onclick=()=>loadLog(logPage+1);
 $('large').onclose=()=>$('full').removeAttribute('src');
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hideIP()});
 window.onbeforeunload=e=>{if(dirty()||window.siteEditor?.dirty()){e.preventDefault();e.returnValue=''}};
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 startStudio();

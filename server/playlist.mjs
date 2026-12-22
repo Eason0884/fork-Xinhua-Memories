@@ -52,9 +52,30 @@ export async function lookupSong(input,request=fetch){
  }catch{} // Missing metadata doesn't prevent a real playback test.
  return info;
 }
+const campus=[
+ {id:'courtyard',title:'天井的风',duration:50,artist:'校园轻音乐'},
+ {id:'rain',title:'雨落马场道',duration:61,artist:'校园轻音乐'},
+ {id:'afterbell',title:'放学以后',duration:39,artist:'校园轻音乐'}
+];
+export function playlistView({tracks=[],version=0,managed=false,shelf=[]}={}){
+ // Legacy lists contained only NetEase tracks. A managed empty list must stay empty.
+ if(!managed)tracks=[...tracks,...campus.filter(c=>!tracks.some(t=>t.id===c.id))];
+ const removed=campus.filter(c=>!tracks.some(t=>t.id===c.id)).map(c=>shelf.find(t=>t.id===c.id)||c);
+ return {tracks,version,shelf:removed,managed:true};
+}
+export function changePlaylist(current,body,check){
+ const {tracks,shelf,version}=current;
+ if(body.action==='restore'){
+  const song=shelf.find(t=>t.id===body.id);
+  check(song,409,'该曲目已经在歌单中。');
+  return playlistView({tracks:[...tracks,song],version:version+1,shelf,managed:true});
+ }
+ const next=updatePlaylist(tracks,body,check);
+ return playlistView({tracks:next,version:version+1,shelf:[...shelf,...tracks],managed:true});
+}
 export function updatePlaylist(tracks,body,check){
  const {action,id}=body;
- check(typeof id==='string'&&idPattern.test(id),400,'无效的歌曲编号。');
+ check(typeof id==='string'&&(idPattern.test(id)||(action!=='add'&&campus.some(t=>t.id===id))),400,'无效的歌曲编号。');
  const index=tracks.findIndex(t=>t.id===id);
  const next=tracks.slice();
  if(action==='add'||action==='rename'){
@@ -62,7 +83,7 @@ export function updatePlaylist(tracks,body,check){
   const names={title:body.title.trim(),artist:body.artist.trim()};
   if(action==='add'){
    check(index<0,409,'这首歌已在歌单中。');
-   check(tracks.length<100,400,'歌单已满，请先移除部分歌曲。');
+   check(tracks.filter(t=>idPattern.test(t.id)).length<100,400,'歌单已满，请先移除部分歌曲。');
    check(Number.isSafeInteger(body.duration)&&body.duration>0&&body.duration<=86400,400,'请先完成播放检测。');
    next.push({id,...names,cover:artwork(body.cover),duration:body.duration});
   }else{

@@ -6,6 +6,10 @@
     "api/studio.mjs": {
       "maxDuration": 45
     },
+    "api/standby.mjs": {
+      "maxDuration": 45,
+      "includeFiles": "archive.json"
+    },
     "api/book.mjs": {
       "maxDuration": 45,
       "includeFiles": "archive.json"

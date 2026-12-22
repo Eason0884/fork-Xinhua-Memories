@@ -192,7 +192,7 @@ export function connectCloud(config,master,request=transport){
  return {db,auth,githubOptions,rateKey:derive('rate').toString('hex')};
 }
 
-export function activeCloud(){
+export function activeCloud(request){
  const {P99_CLOUD,P99_DATA_KEY}=process.env;
- return P99_CLOUD?connectCloud(P99_CLOUD,P99_DATA_KEY):null;
+ return P99_CLOUD?connectCloud(P99_CLOUD,P99_DATA_KEY,request):null;
 }

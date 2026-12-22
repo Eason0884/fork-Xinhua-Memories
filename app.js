@@ -33,7 +33,8 @@ const local=mode==='local';
 const published=!local&&mode!=='live';
 const auditNotice=mode==='live'?'<small class="auditNotice">为处理违规投稿，站主可按匿名浏览器编号查看投稿，并在提交后 7 天内查看加密保存的 IP。编号和 IP 均不公开，撤回后不再显示。</small>':'';
 const apiPath=path=>local?'/api/'+path:'/api/book?path='+encodeURIComponent(path);
-const previewPath=id=>apiPath('photo/'+id)+(mode==='live'?'&thumb=1':'');
+const photoSource=id=>window.projectNetwork?.preferred(apiPath('photo/'+id))||apiPath('photo/'+id);
+const previewPath=id=>photoSource(id)+(mode==='live'?'&thumb=1':'');
 if(!published){
  const write=document.createElement('button');
  write.className='glass write';
@@ -96,7 +97,7 @@ async function api(url,method='GET',payload){
  if(published)return readArchive(url);
  let res;
  try {
-  res=await fetch(apiPath(url),{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  res=await (window.projectNetwork?.request||fetch)(apiPath(url),{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
  } catch {throw Error('无法连接到回忆录，请检查网络后重试。')}
  if(res.status===413)throw Error('这组照片太大，请分批提交。');
  const data=await res.json().catch(()=>{throw Error('服务器暂时未响应，请重试。')});
@@ -501,7 +502,7 @@ function viewWall(index){
  function show(delta){
   index=(index+delta+total)%total;
   const photo=wallPictures[index];
-  image.src=apiPath('photo/'+photo.id);
+  image.src=photoSource(photo.id);
   viewer.querySelector('p').textContent=photo.caption;
   viewer.querySelector('[role=status]').textContent=`${index+1} / ${total}`;
  }
@@ -605,7 +606,7 @@ document.addEventListener('click',e=>{
   case 'wall-view':viewWall(id);break;
   case 'reply':compose(id,route);break;
   case 'remove':removeEntry(id);break;
-  case 'zoom':popup(trigger.querySelector('img').alt,`<img alt="照片大图" src="${apiPath('photo/'+id)}">`,true);break;
+  case 'zoom':popup(trigger.querySelector('img').alt,`<img alt="照片大图" src="${photoSource(id)}">`,true);break;
  }
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')focusMode(false)});

@@ -2,7 +2,9 @@
 const $=id=>document.getElementById(id);
 const labels={new:'待审核',accepted:'已采纳',modeled:'已建模',skipped:'暂不采用'};
 const fmt=(stamp,short=false)=>new Date(stamp).toLocaleString('zh-CN',{dateStyle:short?'short':'medium',...(short?{}:{timeStyle:'short'}),timeZone:'Asia/Shanghai'});
-const photoUrl=id=>`/api/studio?op=photo&id=${id}`;
+const request=window.projectNetwork?.request||fetch;
+const imageRoute=url=>window.projectNetwork?.preferred(url)||url;
+const photoUrl=id=>imageRoute(`/api/studio?op=photo&id=${id}`);
 if(location.hash||location.search)history.replaceState(null,'','/studio');
 let items=[],visible=[],active=null,busy=false;
 for(const [value,name] of Object.entries(labels)){
@@ -32,7 +34,7 @@ async function api(op,body){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),read?9000:45000);
  try{
-  const r=await fetch('/api/studio?op='+op,{cache:'no-store',signal:controller.signal,...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+  const r=await request('/api/studio?op='+op,{cache:'no-store',signal:controller.signal,...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
   const data=await r.json().catch(()=>({error:'服务器暂时未响应，请稍后再试。'}));
   if(version!==sessionVersion)throw Error('登录状态已变化。');
   if(r.status===401)locked(data.error);
@@ -201,7 +203,7 @@ $('download').onclick=async e=>{
  e.preventDefault();
  const item=active;
  try{
-  const r=await fetch(photoUrl(item.id)+'&download=1',{cache:'no-store'});
+  const r=await request('/api/studio?op=photo&id='+item.id+'&download=1',{cache:'no-store'});
   if(r.status===401){locked('登录已过期，请重新登录。');return}
   if(!r.ok||r.headers.get('content-type')!=='image/jpeg')throw Error();
   if(active===item)downloadFile(await r.blob(),'xinhua-'+item.id+'.jpg');
@@ -280,7 +282,7 @@ function eventCard(item){
   details.append(element('summary','查看 '+item.photos.length+' 张照片'));
   const gallery=element('div','','gallery');
   for(const [index,p] of item.photos.entries()){
-   const url='/api/studio?op=activityPhoto&id='+p.id;
+   const url=imageRoute('/api/studio?op=activityPhoto&id='+p.id);
    const view=element('button'),img=element('img');
    img.loading='lazy';
    img.alt='查看照片 '+(index+1);

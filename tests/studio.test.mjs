@@ -161,6 +161,8 @@ const passwordMode=v=>makeStudio({key:key.toString('hex'),db,auth:db,verifier:v,
 handler=passwordMode('');
 assert.equal((await run('login',{password})).status,503);
 handler=passwordMode(verifier);
+assert.deepEqual((await run('health',undefined,'')).output,{ok:true});
+assert.equal((await run('list',undefined,'')).status,401);
 assert.equal((await run('github')).status,401);
 assert.equal((await run('manifest')).status,401);
 assert.equal((await run('login',{password},'','https://example.org')).status,403);

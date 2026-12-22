@@ -44,7 +44,23 @@ function byId(data,id){
  check(found,404,'这张照片已撤回或不存在。');
  return found;
 }
+// Return only availability. Never cache or return the underlying data.
+function monitor(db,auth,now){
+ let pending,recent;
+ return async function health(){
+  if(recent&&now()-recent.time<15000)return recent.ok;
+  if(!pending)pending=Promise.all([db.read(),auth.read()]).then(([book,sessions])=>
+   Array.isArray(book.notes)&&Array.isArray(sessions.list)
+  ).catch(()=>false).then(ok=>{
+   recent={ok,time:now()};
+   pending=null;
+   return ok;
+  });
+  return pending;
+ };
+}
 export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_STUDIO_KEY,githubOptions,verifier,now=Date.now}={}){
+ const health=monitor(db,auth,now);
  const secret=(key||'').trim();
  const passwords=verifier===undefined?null:passwordGate(secret,verifier);
  const oauth=githubFlow(Buffer.from(secret,'hex'),githubOptions);
@@ -65,6 +81,10 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
    if(method!=='GET'){
     check(method==='POST'&&headers.origin==='https://'+host&&(!headers['sec-fetch-site']||headers['sec-fetch-site']==='same-origin'),403,'请求来源无效。');
     check(headers['content-type']?.split(';')[0]==='application/json'&&Number(headers['content-length']||0)<16384);
+   }
+   if(op==='health'&&method==='GET'&&passwords){
+    const ok=/^[a-f\d]{96}$/i.test(verifier)&&await health();
+    return send({ok},ok?200:503);
    }
    let snapshot;
    if(passwords){

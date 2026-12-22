@@ -23,12 +23,14 @@ try{
  assert.match(html,/data-edition="archive"/);
  assert.match(html,/id="openLive"/);
  assert.match(html,/id="shuffle"/);
+ assert.match(html,/id="arrowUp"/);
  assert.doesNotMatch(html,/随机选一条/);
  const cover=html.split('<div class="coverLinks">')[1].split('</div>')[0];
  assert.match(cover,/href="#topics".*翻开回忆录[\s\S]*class="enter glass repoLink" href="https:\/\/github\.com\/Foamfish01\/Xinhua-Memories" target="_blank" rel="noopener noreferrer"/);
  assert.match(cover,/aria-label="[^"]*GitHub[^"]*"/);
  const css=await readFile(join(tmp,'book.css'),'utf8');
  assert.match(css,/\[data-design-lines\][^{]*#lens span\[data-design-lines\]\{[^}]*white-space:pre-line/);
+ assert.match(css,/#backToTop\{[^}]*position:fixed/);
  const app=await readFile(join(tmp,'app.js'),'utf8');
  assert.doesNotMatch(app,/早期投稿和照片暂未恢复|撤回在原域名提交的内容|网站已换用新存储|为处理违规投稿，站主/);
  assert.match(app,/草稿只保存在当前浏览器，其他人看不到。每个话题和回复各存一份，清除网站数据后会丢失。/);
@@ -37,6 +39,8 @@ try{
  assert.match(app,/class="randomInline"/);
  assert.match(app,/data-act="random"/);
  assert.match(app,/data-act="randomJump"/);
+ assert.match(app,/id="backToTop"/);
+ assert.match(app,/data-act="backToTop"/);
  assert(app.includes("api(startedAt==='topics'?'random':'random/'+startedAt)"));
  assert.doesNotMatch(app,/随机读一条/);
  assert.doesNotMatch(app,/randomEntry/);

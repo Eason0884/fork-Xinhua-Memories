@@ -374,16 +374,23 @@ async function jumpToRandom(){
  if(route!==target.board)location.hash=target.board;
  else await render(false);
 }
+function syncBackTop(){
+ const button=$('#backToTop');
+ if(button)button.hidden=scrollY<320;
+}
 function thread(){
  const {name,hint}=boards[route],room=route[0]==='c';
  const write=`<button class="main" data-act="writeHere">${icon('pen')}${published?'写草稿':'写回忆'}</button>`;
  const random=room?'':`<button class="randomInline" data-act="random" aria-haspopup="dialog" title="随机选一条" aria-label="随机选一条">${icon('shuffle')}随机选一条</button>`;
+ const backTop=room?'':`<button type="button" id="backToTop" class="glass circle" data-act="backToTop" aria-label="回到顶端" title="回到顶端" hidden>${icon('arrowUp')}</button>`;
  book.innerHTML=`<div class="threadTop"><a href="#${room?'y2026':'topics'}" class="back">${icon('arrow')} ${room?'2026 届':'回忆话题'}</a>
  <div class="threadActions">${random}
   <button data-act="settings" aria-haspopup="dialog">${icon('sliders')}网页设置</button>
  </div></div>
  <div class="line"><div><h2>${room?'2026 届 ':''}<span>${name}</span></h2><p class="sub">${hint}</p></div>${records.length?write:''}</div>
- ${records.length?records.map(entry).join(''):`<div class="empty">${icon('pen')}<p>${published?'原文档的这一页还是空白。':'这一页，等你写下第一句。'}</p>${write}</div>`}`;
+ ${records.length?records.map(entry).join(''):`<div class="empty">${icon('pen')}<p>${published?'原文档的这一页还是空白。':'这一页，等你写下第一句。'}</p>${write}</div>`}
+ ${backTop}`;
+ syncBackTop();
  if(records.length){
   const area=document.createElement('div');
   area.className='line tools';
@@ -765,6 +772,7 @@ document.addEventListener('click',e=>{
    break;
   case 'random':openRandom(trigger);break;
   case 'randomJump':jumpToRandom();break;
+  case 'backToTop':scrollTo({top:0,behavior:reduce.matches?'instant':'smooth'});break;
   case 'retry':forgetReads();render();break;
   case 'close':modal.close();break;
   case 'writeHere':if(Object.hasOwn(boards,route))compose(null,route);break;
@@ -841,6 +849,7 @@ function ambient(){
 ambient();
 reduce.addEventListener?.('change',ambient);
 addEventListener('hashchange',()=>{finishDrag();render()});
+addEventListener('scroll',syncBackTop,{passive:true});
 let measureFrame=0;
 function queueMeasurement(){
  if(!measureFrame)measureFrame=requestAnimationFrame(()=>{measureFrame=0;selectTab(true)});

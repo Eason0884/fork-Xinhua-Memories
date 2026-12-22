@@ -347,6 +347,9 @@ h1 span{font:inherit;margin:0}
 .playing .settingsLaunch:before{content:"";position:absolute;right:4px;top:2px;width:8px;height:8px;border:2px solid #fff9;border-radius:50%;background:#75dfb5}
 #nowPlaying{display:none}
 .inside #nowPlaying{display:flex;position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:12px;background-color:#164f53c9;z-index:4}
+#backToTop{position:fixed;right:12px;bottom:max(16px,env(safe-area-inset-bottom));z-index:4;background-color:#164f53c9;color:#fff}
+body:has(#nowPlaying:not([hidden])) #backToTop{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 57px)}
+@media(max-width:760px){body:has(#nowPlaying:not([hidden])) #backToTop{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 51px)}}
 #preferences{width:min(470px,94vw);padding:25px 27px;background:linear-gradient(134deg,#f6fcffed,#edfaf5eb 68%,#def1f3ec);border:1px solid #fff9}
 #preferences .line{margin-bottom:15px;align-items:center}
 #prefsTitle{font-size:25px}

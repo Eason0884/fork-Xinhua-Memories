@@ -30,7 +30,8 @@ try{
  const css=await readFile(join(tmp,'book.css'),'utf8');
  assert.match(css,/\[data-design-lines\][^{]*#lens span\[data-design-lines\]\{[^}]*white-space:pre-line/);
  const app=await readFile(join(tmp,'app.js'),'utf8');
- assert.doesNotMatch(app,/早期投稿和照片暂未恢复|撤回在原域名提交的内容|网站已换用新存储|为处理违规投稿，站主|草稿只保存在当前浏览器/);
+ assert.doesNotMatch(app,/早期投稿和照片暂未恢复|撤回在原域名提交的内容|网站已换用新存储|为处理违规投稿，站主/);
+ assert.match(app,/草稿只保存在当前浏览器，其他人看不到。每个话题和回复各存一份，清除网站数据后会丢失。/);
  assert.match(app,/class="privacyText" hidden/);
  assert.match(app,/class="directoryTools"/);
  assert.match(app,/class="randomInline"/);

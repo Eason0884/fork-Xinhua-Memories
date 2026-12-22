@@ -78,6 +78,7 @@ async function readArchive(path){
 function draft(parent,board){
  popup('写在这台设备上',`<form id="draft"><p>${board.startsWith('c')?'2026 届 · ':''}${boards[board].name}</p>
  <textarea maxlength="2000" placeholder="从你还记得的那一刻写起……" aria-label="草稿"></textarea>
+ <small>草稿只保存在当前浏览器，其他人看不到。每个话题和回复各存一份，清除网站数据后会丢失。</small>
  <p class="error" role="alert"></p><div class="bar"><button type="button" class="pale" id="erase">删除草稿</button><button type="submit" class="main">保存草稿</button></div></form>`);
  const form=$('#draft'),box=form.querySelector('textarea'),key=`xinhua-99:${board}:${parent||'thread'}`;
  const status=form.querySelector('.error');

@@ -36,9 +36,14 @@
   const text=original?.trim()||'';
   const v=state.elements[id];
   if(node){
-   const next=v?.text?original.replace(text,()=>v.text):original;
+   const multiline=v?.text?.includes('\n')??false;
+   // Preserve author-entered breaks, not indentation from the HTML template.
+   const next=multiline?v.text:v?.text?original.replace(text,()=>v.text):original;
    if(placeholder){if(el.placeholder!==next)el.placeholder=next}
-   else if(node.data!==next)node.data=next;
+   else{
+    el.toggleAttribute('data-design-lines',multiline);
+    if(node.data!==next)node.data=next;
+   }
   }
   let url;
   if(el.matches('a[target="_blank"]')){
@@ -104,6 +109,7 @@
   }
   tabs.forEach((tab,i)=>{
    labels[i].dataset.label=tab.textContent;
+   labels[i].toggleAttribute('data-design-lines',tab.hasAttribute('data-design-lines'));
    labels[i].style.fontSize=tab.style.fontSize;
   });
   for(const row of $$('.directory .row')){

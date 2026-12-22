@@ -82,7 +82,8 @@
   },selected+'.'+k);
  }
  $('designText').oninput=e=>{
-  const value=e.target.value.trim();
+  const raw=e.target.value.replace(/\r\n?/g,'\n');
+  const value=raw.trim()?raw:'';
   property('text',value===options.find(i=>i.id===selected)?.text?'':value);
  };
  $('designUrl').oninput=e=>{

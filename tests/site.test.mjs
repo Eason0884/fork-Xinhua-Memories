@@ -25,6 +25,8 @@ try{
  const cover=html.split('<div class="coverLinks">')[1].split('</div>')[0];
  assert.match(cover,/href="#topics".*翻开回忆录[\s\S]*class="enter glass repoLink" href="https:\/\/github\.com\/Foamfish01\/Xinhua-Memories" target="_blank" rel="noopener noreferrer"/);
  assert.match(cover,/aria-label="[^"]*GitHub[^"]*"/);
+ const css=await readFile(join(tmp,'book.css'),'utf8');
+ assert.match(css,/\[data-design-lines\][^{]*#lens span\[data-design-lines\]\{[^}]*white-space:pre-line/);
  const app=await readFile(join(tmp,'app.js'),'utf8');
  assert.doesNotMatch(app,/早期投稿和照片暂未恢复|撤回在原域名提交的内容|网站已换用新存储|为处理违规投稿，站主/);
  assert.match(app,/class="privacyText" hidden/);

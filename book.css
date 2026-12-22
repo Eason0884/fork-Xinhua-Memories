@@ -406,6 +406,8 @@ h1 span{font:inherit;margin:0}
 .meta strong{overflow-wrap:anywhere;max-width:100%}
 
 [data-design-hidden]{display:none!important}
+:root [data-design-lines],#lens span[data-design-lines]{white-space:pre-line;overflow-wrap:anywhere}
+nav a[data-design-lines],#lens span[data-design-lines]{line-height:1.15;text-align:center}
 #view:after{background-color:rgb(0 10 28 / var(--site-shade,0))}
 html[data-site-font=serif] body{font-family:var(--song)}
 html[data-site-font=sans] :is(body,h1,h2,h3,#logo,.address){font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}

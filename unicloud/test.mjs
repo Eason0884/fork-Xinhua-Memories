@@ -51,7 +51,7 @@ const session=login.session;
 assert(session);
 assert.equal((await call(admin+'list','GET',null,session))[0],200);
 assert.equal((await call(admin+'design'))[0],401);
-const design={theme:{teal:'#186760'},elements:{title:{text:'演示站点'},repo:{url:'https://github.com/'}}};
+const design={theme:{teal:'#186760'},elements:{title:{text:'演示站点'},tagline:{text:'第一行\n\n第二段 <原样显示>'},repo:{url:'https://github.com/'}}};
 assert.equal((await call(admin+'design','POST',{design,version:0}))[0],401);
 assert.equal((await call(admin+'design','POST',{design,version:0},session))[0],200);
 assert.equal((await call(admin+'design','POST',{design,version:0},session))[0],409);

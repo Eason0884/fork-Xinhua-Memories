@@ -49,7 +49,10 @@ h1{font:500 clamp(56px,min(5.9vw,10.8vh),125px)/1.39 var(--song);letter-spacing:
 h1 span{position:relative;display:inline-block;font:400 1.18em/1 Georgia,"Times New Roman",serif;letter-spacing:.012em;margin-right:.075em}
 h1 svg{position:absolute;left:-.06em;width:106%;height:15%;bottom:-.19em;color:#ffe4a0;stroke-width:2.2;stroke-dasharray:225;animation:stroke 1.4s .45s var(--ease) backwards}
 @keyframes stroke{from{stroke-dashoffset:225}}
+.coverLinks{display:flex;align-items:center;gap:clamp(10px,1vw,15px)}
 .enter{margin-top:clamp(32px,5.8vh,74px);height:56px;padding:0 26px 0 30px;font-size:16px;gap:25px;background-color:#e0f8ff1f;animation:page .9s .19s var(--ease) backwards}
+.enter.repoLink{padding:0;aspect-ratio:1;flex:none;border-radius:50%}
+.enter.repoLink svg{width:48%;height:48%;fill:currentColor;stroke:none}
 .enter svg{width:23px;height:23px;transition:transform .4s var(--spring)}
 footer{bottom:clamp(26px,5.1vh,80px);justify-content:flex-end}
 .credit{position:absolute;left:50%;transform:translateX(-50%);font-size:14px;letter-spacing:.035em;white-space:nowrap;color:#fff;text-shadow:0 1px 4px #061f39,0 1px 12px #061f39aa;transition:opacity .45s}
@@ -136,7 +139,8 @@ input:not([type=checkbox],[type=file],[type=search]),select,textarea{border:1px 
 textarea{resize:vertical;min-height:145px;margin:14px 0 6px;line-height:1.8}
 textarea:focus,select:focus,.upload input:focus{outline:2px solid #307e7680}
 .bar small{font-size:12px}
-.auditNotice{display:block;margin-top:8px;line-height:1.6}
+.privacyLink{font-size:14px;color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+.privacyText{display:block;margin-top:8px;line-height:1.6}
 .bar{flex-wrap:wrap}
 blockquote{margin:0;border-left:2px solid #307e7677;padding-left:14px;overflow-wrap:anywhere;color:var(--muted)}
 .error{color:#a33636;font-size:14px;margin:10px 0}
@@ -154,7 +158,8 @@ dialog.zoom{background:none;border:0;box-shadow:none;width:fit-content;max-width
 @media(hover:hover){
  .glass:hover:after{opacity:1}
  nav a:hover{background:#ffffff2b}
- .enter:hover svg{transform:translateX(5px)}
+ .enter:not(.repoLink):hover svg{transform:translateX(5px)}
+ .repoLink:hover svg{transform:scale(1.1)}
  .enter:hover,.write:hover,.circle:hover,.tour:hover,.main:hover,.pale:hover{transform:translateY(-2px);box-shadow:0 10px 25px #0c324335,inset 0 1px 1px #ffffff80}
  .row:hover{color:var(--teal);transform:translateX(4px)}
  .meta button:hover,.back:hover{text-decoration:underline}

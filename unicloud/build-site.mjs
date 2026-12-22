@@ -24,8 +24,6 @@ let app=await read('app.js');
 app=replace(app,'src="${previewPath(', 'data-cloud-photo="${previewPath(');
 app=replace(app,'src="${photoSource(', 'data-cloud-photo="${photoSource(');
 app=replace(app,'image.src=photoSource(photo.id);','window.projectNetwork.photo(image,photoSource(photo.id));');
-app=replace(app,"notice.textContent='网站已换用新存储。原共享文档仍可阅读，切换前的网站投稿和照片暂时无法显示。';",
- "notice.textContent='早期投稿和照片暂未恢复。';if(location.hostname.endsWith('.cloudstatic.cn')){const old=document.createElement('a');old.href='https://xinhua-rev.cn/previous#'+route;old.textContent='撤回在原域名提交的内容 ↗';notice.append(' ',old);}");
 app=replace(app,"if(wall)location.href='https://xinhua-rev.cn/#wall';","if(wall)location.hash='wall';");
 await write('app.js',app);
 let studio=await read('studio/studio.js');

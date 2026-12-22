@@ -31,7 +31,8 @@ boards.food={name:'食堂最好吃的饭',hint:'从文档开头的食堂专题�
 const mode=document.documentElement.dataset.edition;
 const local=mode==='local';
 const published=!local&&mode!=='live';
-const auditNotice=mode==='live'?'<small class="auditNotice">为处理违规投稿，站主可按匿名浏览器编号查看投稿，并在提交后 7 天内查看加密保存的 IP。编号和 IP 均不公开，撤回后不再显示。</small>':'';
+const privacyLink=mode==='live'?'<button type="button" class="privacyLink" data-act="privacy" aria-expanded="false">隐私说明</button>':'';
+const privacyText=mode==='live'?'<small class="privacyText" hidden>处理违规投稿时，站主可按匿名浏览器编号查看投稿，提交后 7 天内还可查看加密保存的 IP。两者均不公开，撤回后不再显示。</small>':'';
 const apiPath=path=>local?'/api/'+path:'/api/book?path='+encodeURIComponent(path);
 const photoSource=id=>window.projectNetwork?.preferred(apiPath('photo/'+id))||apiPath('photo/'+id);
 const previewPath=id=>photoSource(id)+(mode==='live'?'&thumb=1':'');
@@ -332,16 +333,13 @@ async function render(reset=true,next=location.hash.slice(1)){
   if(route==='wall')wallPage(records);
   else if(route==='photos')published?photoGuide():photosPage();
   else thread();
-  if(mode==='live'){
+  if(mode==='live'&&data.archiveOnly){
    const notice=document.createElement('p');
    notice.className='sub';
-   notice.textContent='网站已换用新存储。原共享文档仍可阅读，切换前的网站投稿和照片暂时无法显示。';
-   if(data.archiveOnly){
-    notice.textContent='云端连接超时，当前只显示原共享文档。';
-    const retry=document.createElement('button');
-    retry.dataset.act='retry';retry.className='pale';retry.textContent='重新加载投稿';
-    notice.append(retry);
-   }
+   notice.textContent='云端连接超时，当前只显示原共享文档。';
+   const retry=document.createElement('button');
+   retry.dataset.act='retry';retry.className='pale';retry.textContent='重新加载投稿';
+   notice.append(retry);
    (book.querySelector('.line')||book.firstElementChild)?.after(notice);
   }
  }catch(e){
@@ -452,8 +450,8 @@ function compose(parent,board,state={}){
  ${picker}<div class="thumbs"></div><small class="progress" role="status"></small>
  <textarea maxlength="2000" aria-label="${wall?'照片说明':'正文'}" placeholder="${reply?'想接着说些什么？':wall?'照片拍在哪里？有什么故事？（选填）':'从你还记得的那一刻写起……'}"></textarea>
  <div class="bar">${wall?'<small>说明将和照片一起展示</small>':`<button type="button" class="back" id="add">${icon('photo')}添加照片</button>`}<small id="counter"></small></div>
- ${wall?`<label class="check"><input type="checkbox" required>我有权公开分享这些照片，已征得出镜者同意，并确认在照片墙公开展示。</label><small>请避开正脸、姓名和联系方式。仅供校园复原的照片请去「建模投稿」。</small>`:local?'<small>内容仅对本机访客可见，请勿填写个人信息。</small>':'<small>文字和配图将匿名公开。请隐去真实姓名、正脸及联系方式，确认有权分享。保留浏览器数据才能撤回。</small>'}
- ${auditNotice}
+ ${wall?`<label class="check"><input type="checkbox" required>我有权公开分享这些照片，已征得出镜者同意，并确认在照片墙公开展示。</label><small>请避开正脸、姓名和联系方式。仅供校园复原的照片请去「建模投稿」。</small>`:local?'<small>内容仅对本机访客可见，请勿填写个人信息。</small>':'<small>文字和配图将匿名公开。请隐去真实姓名、正脸及联系方式，确认有权分享。保留浏览器数据才能撤回。</small>'} ${privacyLink}
+ ${privacyText}
  <div class="error" role="alert"></div><div class="bar"><small>${wall?'匿名公开 · 最多 3 张':'最多 3 张配图'}</small><button type="submit" class="main">${reply?'匿名回复':wall?'发布到照片墙':'匿名发布'}</button></div></form>`);
  modal.scrollTop=0;
  const form=$('#editor'),field=form.querySelector('textarea'),items=state.items||[];
@@ -529,8 +527,8 @@ function photosPage(){
  <form id="photosForm"><button type="button" class="drop">${icon('photo')}选择或拖入照片<small>JPG、PNG、WebP · 每次最多 6 张，单张 25 MB 以内</small></button>${picker}
  <div id="uploads"></div><small class="progress" role="status"></small>
  <label class="check"><input type="checkbox" required>我有权提交这些照片，同意仅用于校园建模，不公开展示。</label>
- ${auditNotice}
- <div class="bar"><small>请避开正脸、证件、联系方式和敏感区域。</small><button type="submit" class="main">匿名提交</button></div>
+ ${privacyText}
+ <div class="bar"><small>请避开正脸、证件、联系方式和敏感区域。 ${privacyLink}</small><button type="submit" class="main">匿名提交</button></div>
  <div class="error" role="alert"></div></form>
  <h3 class="mine">我的投稿</h3>
  <p class="sub">${local?'照片仅保存在本机。':'照片仅供建模者使用。'}你可在当前浏览器查看和撤回，清除浏览器数据后将失去撤回权限。</p>
@@ -561,7 +559,7 @@ async function save(form,payload){
  button.disabled=true;
  try{
   const photos=local?payload.photos:await fitBatch(payload.photos);
-  const {id}=await api('notes','POST',{...payload,photos,...(auditNotice?{auditNotice:true}:{})});
+  const {id}=await api('notes','POST',{...payload,photos,...(mode==='live'?{auditNotice:true}:{})});
   if(payload.board==='photos')submissions=[];
   modal.close();
   if(route!==payload.board)location.hash=payload.board;
@@ -595,6 +593,12 @@ document.addEventListener('click',e=>{
  if(!trigger||busy)return;
  const id=Number(trigger.dataset.id);
  switch(trigger.dataset.act){
+  case 'privacy':{
+   const text=trigger.closest('form').querySelector('.privacyText');
+   text.hidden=!text.hidden;
+   trigger.setAttribute('aria-expanded',String(!text.hidden));
+   break;
+  }
   case 'about':
    popup(title,`<p>天津市新华中学 2026 届的非官方回忆录。收录同学们共同写下的 18 个话题、食堂专题和 13 个班的文字记录。部分姓名和联系方式已做隐去处理。</p><p>${published?'这是公开阅读版，草稿仅保存在当前浏览器，暂不接收新投稿。':local?'本机体验版，投稿仅保存在本机。':'新留言和回复对访客公开，照片投稿单独交给建模者。'}请只分享自己的故事，替同学保管好隐私。</p><small>由 <a href="https://github.com/Foamfish01" target="_blank" rel="noopener noreferrer">Foamfish01</a> 创建。封面基于 <a href="https://github.com/Foamfish01/Xinhua-Rebuild" target="_blank" rel="noopener noreferrer">Xinhua-Rebuild</a> 的新华楼模型创作，采用 AI 绘制，按 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> 分享。</small>`);
    break;

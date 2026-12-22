@@ -22,6 +22,12 @@ try{
  const html=await readFile('index.html','utf8');
  assert.match(html,/data-edition="archive"/);
  assert.match(html,/id="openLive"/);
+ const cover=html.split('<div class="coverLinks">')[1].split('</div>')[0];
+ assert.match(cover,/href="#topics".*翻开回忆录[\s\S]*class="enter glass repoLink" href="https:\/\/github\.com\/Foamfish01\/Xinhua-Memories" target="_blank" rel="noopener noreferrer"/);
+ assert.match(cover,/aria-label="[^"]*GitHub[^"]*"/);
+ const app=await readFile(join(tmp,'app.js'),'utf8');
+ assert.doesNotMatch(app,/早期投稿和照片暂未恢复|撤回在原域名提交的内容|网站已换用新存储|为处理违规投稿，站主/);
+ assert.match(app,/class="privacyText" hidden/);
  assert.equal(await readFile(join(tmp,'index.html'),'utf8'),html.replace('data-edition="archive"','data-edition="live"'));
  const media=['courtyard.mp3','rain.mp3','afterbell.mp3'];
  for(const name of ['network.js','app.js','settings.js','book.css',...media])assert.deepEqual(await readFile(join(tmp,name)),await readFile(name));

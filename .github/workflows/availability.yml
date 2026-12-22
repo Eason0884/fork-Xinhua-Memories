@@ -1,0 +1,28 @@
+name: Project99 availability
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/availability.yml'
+      - 'scripts/check-live.mjs'
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: project99-availability
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'Foamfish01/Xinhua-Memories'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/check-live.mjs
+        env:
+          NO_PROXY: '*'
+          NODE_USE_ENV_PROXY: '0'

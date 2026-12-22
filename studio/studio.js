@@ -41,12 +41,13 @@ $('registerVisitor').onclick=async()=>{
  }catch(e){$('registrationStatus').textContent=e.message;button.disabled=false}
 };
 if(location.hash||location.search)history.replaceState(null,'','/studio');
-let items=[],visible=[],active=null,busy=false;
+let items=[],visible=[],active=null,busy=false,previewTimer;
+const rows=new WeakMap();
 for(const [value,name] of Object.entries(labels)){
  for(const id of ['filter','stage'])$(id).add(new Option(name,value));
 }
 function locked(reason){
- sessionVersion++;listVersion++;
+ sessionVersion++;listVersion++;clearTimeout(previewTimer);
  window.siteEditor?.clear();
  resetUsage();
  switchPanel(false);
@@ -91,14 +92,14 @@ function editState(){
  $('save').disabled=$('reset').disabled=busy||!modified;
 }
 function select(item){
+ const prior=active;
  active=item||null;
  $('edit').hidden=!active;
  $('empty').hidden=!!active;
- for(const row of $('library').children){
-  if(row.dataset.id===String(active?.id))row.setAttribute('aria-current','true');
-  else row.removeAttribute('aria-current');
- }
+ rows.get(prior)?.removeAttribute('aria-current');
+ rows.get(active)?.setAttribute('aria-current','true');
  if(!active){
+  clearTimeout(previewTimer);
   $('photo').removeAttribute('src');
   $('empty').querySelector('h2').textContent=items.length?'没有匹配的照片':'还没有建模投稿';
   $('empty').querySelector('p').textContent=items.length?'试试其他地点或处理状态。':'同学从「照片投稿」提交后，照片会出现在这里。';
@@ -109,7 +110,12 @@ function select(item){
  $('next').disabled=i===visible.length-1;
  $('name').textContent=item.place||item.location;
  $('location').textContent=item.location;
- $('photo').src=photoUrl(item.id);
+ if(prior!==item){
+  clearTimeout(previewTimer);
+  $('photo').removeAttribute('src');
+  // Don't download intermediate originals while stepping or typing quickly.
+  previewTimer=setTimeout(()=>{if(active===item)$('photo').src=photoUrl(item.id);},150);
+ }
  $('photo').alt=item.location;
  $('details').textContent=`${fmt(item.stamp)} · ${Math.max(1,Math.round(item.size/1024))} KB`;
  $('download').href=photoUrl(item.id)+'&download=1';
@@ -124,18 +130,31 @@ function filter(keep=active?.id){
  $('summary').textContent=`${new Set(items.map(p=>p.batch)).size} 批投稿 · ${items.length} 张照片 · ${items.filter(p=>p.stage==='new').length} 张待审核`;
  $('count').textContent=`当前显示 ${visible.length} 张`;
  $('export').disabled=!visible.length;
- $('library').replaceChildren();
- for(const p of visible){
-  const button=document.createElement('button');
-  const img=document.createElement('img');
-  const info=document.createElement('span'),strong=document.createElement('strong'),small=document.createElement('small');
-  img.loading='lazy';img.alt='';img.src=photoUrl(p.id)+'&thumb=1';
-  strong.textContent=p.place||p.location;
-  small.textContent=labels[p.stage]+' · '+fmt(p.stamp,true);
-  info.append(strong,small);button.append(img,info);button.dataset.id=p.id;
-  button.onclick=()=>{if(p!==active&&mayLeave())select(p)};
-  $('library').append(button);
+ const library=$('library'),fragment=document.createDocumentFragment();
+ const shown=new Set(visible);
+ // Keep matching images mounted while filtering. A new list uses new item
+ // objects, so a refresh or logout releases all previous photo URLs.
+ const rebuild=items.length!==library.childElementCount||items.some(p=>!rows.has(p));
+ for(const p of items){
+  let button=rows.get(p);
+  if(!button){
+   button=document.createElement('button');
+   const img=document.createElement('img');
+   const info=document.createElement('span');
+   img.loading='lazy';img.decoding='async';img.alt='';img.src=photoUrl(p.id)+'&thumb=1';
+   info.append(document.createElement('strong'),document.createElement('small'));
+   button.append(img,info);button.dataset.id=p.id;
+   button.onclick=()=>{if(p!==active&&mayLeave())select(p)};
+   rows.set(p,button);
+  }
+  if(rebuild)fragment.append(button);
+  if(button.hidden===shown.has(p))button.hidden=!button.hidden;
+  if(rebuild||p===active){
+   button.querySelector('strong').textContent=p.place||p.location;
+   button.querySelector('small').textContent=labels[p.stage]+' · '+fmt(p.stamp,true);
+  }
  }
+ if(rebuild)library.replaceChildren(fragment);
  select(visible.find(v=>v.id===keep)||visible[0]);
 }
 function setBusy(state){
@@ -176,6 +195,7 @@ async function enter(signed=false){
  }finally{if(version===listVersion)listBusy(false)}
 }
 async function startStudio(){
+ if(window.projectNetwork?.hasSession?.()===false){locked('请输入管理密码。');return}
  try{await api('shell');await enter(true)}
  catch(e){locked(e.message)}
 }

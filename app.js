@@ -48,12 +48,14 @@ if(!published){
 let archive;
 async function readArchive(path){
  if(!archive){
-  const r=await fetch('./archive.json');
-  if(!r.ok)throw Error('这次没有翻开回忆录，请重试。');
-  archive=await r.json();
+  archive=fetch('./archive.json').then(r=>{
+   if(!r.ok)throw Error('这次没有翻开回忆录，请重试。');
+   return r.json();
+  }).catch(error=>{archive=null;throw error});
  }
- if(path==='counts')return Object.fromEntries(Object.entries(archive).map(([k,v])=>[k,v.length]));
- return archive[path.slice(6)]||[];
+ const data=await archive;
+ if(path==='counts')return Object.fromEntries(Object.entries(data).map(([k,v])=>[k,v.length]));
+ return data[path.slice(6)]||[];
 }
 function draft(parent,board){
  popup('写在这台设备上',`<form id="draft"><p>${board.startsWith('c')?'2026 届 · ':''}${boards[board].name}</p>
@@ -95,7 +97,46 @@ function popup(label,content,zoom=false){
  modal.innerHTML=`<div class="line"><h2 id="modalTitle">${safe(label)}</h2><button class="round" data-act="close" aria-label="关闭">${icon('close')}</button></div>${content}`;
  modal.showModal();
 }
+// Only cache successful public text threads and counts, within this open tab.
+// Never retain modeling submissions, photo data, admin requests or failed reads.
+const recentReads=new Map();
+function forgetReads(){
+ for(const item of recentReads.values())clearTimeout(item.timer);
+ recentReads.clear();
+}
+addEventListener('pagehide',forgetReads);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)forgetReads()});
 async function api(url,method='GET',payload){
+ if(method!=='GET'){
+  forgetReads();
+  try{return await send(url,method,payload)}
+  finally{forgetReads()}
+ }
+ const counts=url==='counts';
+ if(published||window.projectPreview||(!counts&&!/^board\/(?:food|[tc]\d+)$/.test(url)))return send(url,method);
+ const old=recentReads.get(url);
+ if(old&&old.until>performance.now())return old.result;
+ if(old)clearTimeout(old.timer);
+ if(recentReads.size>=5){
+  const first=recentReads.keys().next().value;
+  clearTimeout(recentReads.get(first).timer);
+  recentReads.delete(first);
+ }
+ const ttl=counts?20000:8000;
+ const item={until:performance.now()+ttl};
+ function drop(){
+  if(recentReads.get(url)===item)recentReads.delete(url);
+  clearTimeout(item.timer);
+ }
+ item.timer=setTimeout(drop,ttl);
+ item.result=send(url,method).then(data=>{
+  if(!data||data.archiveOnly)drop();
+  return data;
+ },error=>{drop();throw error});
+ recentReads.set(url,item);
+ return item.result;
+}
+async function send(url,method,payload){
  if(method!=='GET'&&window.projectPreview)throw Error('预览模式不会提交或撤回内容。');
  if(published)return readArchive(url);
  let res;
@@ -122,18 +163,25 @@ function positionLens(left,width){
  lens.style.setProperty('--left',left+'px');
  lens.style.width=width+'px';
 }
-function selectTab(){
+let tabLayout;
+function selectTab(measure=false){
  if(drag)return;
  const target=route==='y2026'?'classes':boards[route]?(route.startsWith('c')?'classes':'topics'):route;
- const origin=nav.getBoundingClientRect().left+nav.clientLeft;
- const rects=tabs.map(a=>a.getBoundingClientRect());
+ if(measure||!tabLayout){
+  const origin=nav.getBoundingClientRect().left+nav.clientLeft;
+  tabLayout=tabs.map(a=>{
+   const rect=a.getBoundingClientRect();
+   return {left:rect.left-origin,width:rect.width};
+  });
+  tabLayout.forEach(({left,width},i)=>{
+   labels[i].style.left=left+'px';
+   labels[i].style.width=width+'px';
+  });
+ }
  tabs.forEach((a,i)=>{
-  const left=rects[i].left-origin,width=rects[i].width;
-  labels[i].style.left=left+'px';
-  labels[i].style.width=width+'px';
   if(a.hash==='#'+target){
    a.setAttribute('aria-current','page');
-   positionLens(left,width);
+   positionLens(tabLayout[i].left,tabLayout[i].width);
   }else a.removeAttribute('aria-current');
  });
 }
@@ -207,7 +255,7 @@ function finishDrag(e,commit=false){
  drag=null;
  nav.classList.remove('dragging');
  if(tabs[start].hasPointerCapture(id))tabs[start].releasePointerCapture(id);
- if(active)selectTab();
+ if(active)selectTab(true);
  // Some touch browsers omit click after pointer capture. A tap in a
  // discussion should still lead back to its parent directory.
  else if(commit&&e.pointerType==='touch'&&(boards[route]||route==='y2026')){
@@ -258,7 +306,8 @@ function byline(n){
 function entry(n){
  const photos=n.photos.map(p=>`<figure><button data-act="zoom" data-id="${p.id}" aria-label="查看大图"><img loading="lazy" src="${previewPath(p.id)}" alt="${safe(p.location||'回忆配图')}"></button><figcaption>${safe(p.location)}</figcaption></figure>`).join('');
  const isPrivate=route==='photos';
- return `<article class="entry" id="n${n.id}"><div class="meta"><strong>${isPrivate?'仅供建模':byline(n)}</strong><time>${n.stamp==='archive'?'原文档':date.format(new Date(n.stamp))}</time>
+ const estimate=n.replies.length?' style="--estimate:'+(96+n.replies.length*76)+'px"':'';
+ return `<article class="entry" id="n${n.id}"${estimate}><div class="meta"><strong>${isPrivate?'仅供建模':byline(n)}</strong><time>${n.stamp==='archive'?'原文档':date.format(new Date(n.stamp))}</time>
  ${n.mine?`<button data-act="remove" data-id="${n.id}">撤回</button>`:''}
  ${!n.parent&&!isPrivate?`<button data-act="reply" data-id="${n.id}">${icon('reply')}${published?'写回复草稿':'回复'}</button>`:''}</div>
  ${n.content?`<p>${safe(n.content)}</p>`:''}${photos?`<div class="attachments">${photos}</div>`:''}
@@ -276,20 +325,52 @@ function thread(){
   area.className='line tools';
   area.innerHTML=`<div class="sub" role="status"></div><label class="search">${icon('search')}<input type="search" placeholder="搜索正文、回复或署名" aria-label="搜索正文、回复或署名"></label>`;
   book.querySelector('.line').after(area);
-  const update=()=>{
-   const input=area.querySelector('input').value.trim().toLowerCase();
-   let found=0, replies=0;
-   for(const item of records){
-    const all=[item,...item.replies];
-    const show=all.some(n=>[n.content,n.signature,document.getElementById('n'+n.id)?.querySelector(':scope > p')?.textContent].some(v=>v?.toLowerCase().includes(input)));
-    $('#n'+item.id).hidden=!show;
-    if(show){found++;replies+=item.replies.length}
+  const box=area.querySelector('input'),status=area.querySelector('.sub');
+  const list=records;
+  const summary=list.length+' 条留言 · '+list.reduce((count,n)=>count+n.replies.length,0)+' 条回复';
+  status.textContent=summary;
+  let index,frame;
+  function update(){
+   frame=0;
+   if(!area.isConnected)return;
+   const input=box.value.trim().toLowerCase();
+   // Build the index only for readers who search. Keep replies with their author.
+   index??=list.map(item=>({
+    el:document.getElementById('n'+item.id),
+    text:[item,...item.replies].flatMap(n=>[n.content,n.signature,n.github?.name,n.github?.login]).join('\n').toLowerCase()
+   }));
+   const extra=new Set();
+   if(input)for(const text of book.querySelectorAll('p[data-corrected]')){
+    if(text.textContent.toLowerCase().includes(input))extra.add(text.closest('#book > .entry'));
    }
-   area.querySelector('.sub').textContent=input?`找到 ${found} 组相关留言`:`${found} 条留言 · ${replies} 条回复`;
-  };
-  area.querySelector('input').oninput=update;
-  update();
+   let found=0;
+   for(const {el,text} of index){
+    const show=!input||text.includes(input)||extra.has(el);
+    if(el.hidden===show)el.hidden=!show;
+    if(show)found++;
+   }
+   status.textContent=input?'找到 '+found+' 组相关留言':summary;
+  }
+  box.oninput=()=>{if(!frame)frame=requestAnimationFrame(update)};
  }
+}
+let pageMotion;
+function openPage(){
+ pageMotion?.cancel();
+ if(!reduce.matches&&!drag&&book.animate){
+  pageMotion=book.animate([{opacity:.52,transform:'translateY(9px)'},{opacity:1,transform:'none'}],
+   {duration:280,easing:'cubic-bezier(.2,.8,.25,1)'});
+ }
+ if(!drag)queueMicrotask(()=>{if(!book.hidden&&!modal.open)book.focus({preventScroll:true})});
+}
+function pendingPage(){
+ const board=boards[route];
+ const heading=board?(route.startsWith('c')?'2026 届 ':'')+board.name:pages[route];
+ const parent=route.startsWith('c')?'y2026':'topics';
+ // Display navigation immediately, even on a slow data connection.
+ book.innerHTML=(board?`<div class="threadTop"><a href="#${parent}" class="back">${icon('arrow')} ${pages[parent]}</a></div>`:'')+
+  '<h2>'+safe(heading)+'</h2>'+(board?'<p class="sub">'+safe(board.hint)+'</p>':'')+
+  '<div role="status" class="pendingPage"><span>正在翻页…</span><i></i><i></i><i></i></div>';
 }
 async function render(reset=true,next=location.hash.slice(1)){
  const current=++generation;
@@ -310,21 +391,17 @@ async function render(reset=true,next=location.hash.slice(1)){
   book.replaceChildren(...drag.original.nodes);
   return;
  }
+ const group=['topics','y2026'].includes(route);
  if(reset){
-  book.classList.remove('reveal');
-  const heading=pages[route];
-  book.innerHTML=(drag&&heading?'<h2>'+heading+'</h2>':'')+'<p role="status">正在翻页…</p>';
-  if(!drag)book.focus({preventScroll:true});
-  void book.offsetWidth;
-  book.classList.add('reveal');
+  if(!group&&route!=='classes'&&!(published&&route==='wall'))pendingPage();
+  openPage();
  }
  try{
   if(route==='classes')return yearsPage();
   if(route==='wall'&&published)return wallPage([]);
-  const group=['topics','y2026'].includes(route);
   if(group){
    directory(route==='y2026',{});
-   const counts=await (drag?(drag.counts??=api('counts')):api('counts')).catch(()=>null);
+   const counts=await api('counts').catch(()=>null);
    if(generation!==current||!counts||counts.archiveOnly)return;
    for(const row of book.querySelectorAll('.directory a.row')){
     const count=counts[row.hash.slice(1)];
@@ -632,7 +709,7 @@ document.addEventListener('click',e=>{
    popup(title,`<p>天津市新华中学 2026 届的非官方回忆录。收录同学们共同写下的 18 个话题、食堂专题和 13 个班的文字记录。部分姓名和联系方式已做隐去处理。</p><p>${published?'这是公开阅读版，草稿仅保存在当前浏览器，暂不接收新投稿。':local?'本机体验版，投稿仅保存在本机。':'新留言和回复对访客公开，照片投稿单独交给建模者。'}请只分享自己的故事，替同学保管好隐私。</p><small>由 <a href="https://github.com/Foamfish01" target="_blank" rel="noopener noreferrer">Foamfish01</a> 创建。封面基于 <a href="https://github.com/Foamfish01/Xinhua-Rebuild" target="_blank" rel="noopener noreferrer">Xinhua-Rebuild</a> 的新华楼模型创作，采用 AI 绘制，按 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> 分享。</small>`);
    break;
   case 'focus':focusMode(!document.body.classList.contains('focus'));break;
-  case 'retry':render();break;
+  case 'retry':forgetReads();render();break;
   case 'close':modal.close();break;
   case 'writeHere':if(Object.hasOwn(boards,route))compose(null,route);break;
   case 'write':chooseDestination();break;
@@ -651,34 +728,74 @@ modal.addEventListener('click',e=>{
  const b=modal.getBoundingClientRect();
  if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)modal.close();
 });
-let dx=0,dy=0,x=0,y=0,raf=0;
-function move(){
- x+=(dx-x)*.07;y+=(dy-y)*.07;
- $('#view').style.setProperty('--px',x+'px');
- $('#view').style.setProperty('--py',y+'px');
- raf=Math.abs(x-dx)+Math.abs(y-dy)>.08?requestAnimationFrame(move):0;
-}
-document.addEventListener('pointermove',e=>{
- if(reduce.matches||e.pointerType!=='mouse')return;
- const glass=e.target.closest('.glass');
- if(glass){
-  const b=glass.getBoundingClientRect();
-  glass.style.setProperty('--x',(e.clientX-b.left)+'px');
-  glass.style.setProperty('--y',(e.clientY-b.top)+'px');
+const scenery=$('#view img'),lights=$('#light');
+let pointer=null,raf=0,lastFrame=0,x=0,y=0;
+function move(now){
+ raf=0;
+ const sample=pointer;
+ pointer=null;
+ if(reduce.matches||document.hidden||drag||modal.open||$('#prefs')?.open)return;
+ // Read geometry once per frame, then update only the two visible effects.
+ const b=sample?.glass?.getBoundingClientRect();
+ if(sample&&route==='home'){
+  targetX=(innerWidth/2-sample.x)*.012;
+  targetY=(innerHeight/2-sample.y)*.012;
  }
- if(route!=='home'||modal.open)return;
- dx=(.5-e.clientX/innerWidth)*innerWidth*.012;
- dy=(.5-e.clientY/innerHeight)*innerHeight*.012;
- if(!raf)raf=requestAnimationFrame(move);
-});
-for(let i=0;i<20;i++){
- const s=document.createElement('i'),size=1+Math.random()*2;
- s.style.cssText=`left:${Math.random()*54}%;top:${15+Math.random()*76}%;width:${size}px;height:${size}px;animation-delay:-${Math.random()*20}s;animation-duration:${7+Math.random()*9}s`;
- $('#light').append(s);
+ if(b){
+  sample.glass.style.setProperty('--x',(sample.x-b.left)+'px');
+  sample.glass.style.setProperty('--y',(sample.y-b.top)+'px');
+ }
+ if(route!=='home')return;
+ const elapsed=lastFrame?Math.min(48,now-lastFrame):16;
+ lastFrame=now;
+ const factor=1-Math.exp(-elapsed/135);
+ x+=(targetX-x)*factor;
+ y+=(targetY-y)*factor;
+ scenery.style.setProperty('--px',x.toFixed(2)+'px');
+ scenery.style.setProperty('--py',y.toFixed(2)+'px');
+ if(Math.abs(targetX-x)+Math.abs(targetY-y)>.06)raf=requestAnimationFrame(move);
+ else lastFrame=0;
 }
+let targetX=0,targetY=0;
+document.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='mouse'||reduce.matches||drag||modal.open)return;
+ const glass=e.target.closest('.glass');
+ if(!glass&&route!=='home')return;
+ pointer={x:e.clientX,y:e.clientY,glass};
+ if(!raf)raf=requestAnimationFrame(move);
+},{passive:true});
+function ambient(){
+ lights.replaceChildren();
+ if(reduce.matches){
+  cancelAnimationFrame(raf);
+  pointer=null;
+  raf=x=y=targetX=targetY=lastFrame=0;
+  scenery.style.removeProperty('--px');
+  scenery.style.removeProperty('--py');
+  return;
+ }
+ const dots=document.createDocumentFragment();
+ const count=matchMedia('(pointer:coarse)').matches?9:16;
+ for(let i=0;i<count;i++){
+  const s=document.createElement('i'),size=1+Math.random()*2;
+  s.style.cssText=`left:${Math.random()*54}%;top:${15+Math.random()*76}%;width:${size}px;height:${size}px;animation-delay:-${Math.random()*20}s;animation-duration:${7+Math.random()*9}s`;
+  dots.append(s);
+ }
+ lights.append(dots);
+}
+ambient();
+reduce.addEventListener?.('change',ambient);
 addEventListener('hashchange',()=>{finishDrag();render()});
-addEventListener('resize',()=>{if(drag)finishDrag();else selectTab()});
-document.fonts.ready.then(selectTab);
+let measureFrame=0;
+function queueMeasurement(){
+ if(!measureFrame)measureFrame=requestAnimationFrame(()=>{measureFrame=0;selectTab(true)});
+}
+addEventListener('resize',()=>{if(drag)finishDrag();queueMeasurement()});
+if('ResizeObserver' in window){
+ const observer=new ResizeObserver(queueMeasurement);
+ for(const el of [nav,...tabs])observer.observe(el);
+}
+document.fonts.ready.then(queueMeasurement);
 // GitHub sign-in is optional and never grants administrative permissions.
 const visitorSession='p99.github.session.v1',visitorFlow='p99.github.return.v1';
 let githubUser=null;

@@ -31,7 +31,7 @@ try{
  assert.equal(await readFile(join(tmp,'index.html'),'utf8'),html.replace('data-edition="archive"','data-edition="live"'));
  const media=['courtyard.mp3','rain.mp3','afterbell.mp3'];
  for(const name of ['network.js','app.js','settings.js','book.css',...media])assert.deepEqual(await readFile(join(tmp,name)),await readFile(name));
- assert.deepEqual((await readdir(tmp)).sort(),['OFL.txt','network.js','app.js','settings.js','book.css','index.html','plane.svg','serif.woff2','studio.css','studio.html','studio.js','site-editor.js','site-design.js','summer.png',...media].sort());
+ assert.deepEqual((await readdir(tmp)).sort(),['OFL.txt','network.js','app.js','settings.js','book.css','index.html','plane.svg','summer-tall.avif','summer-wide.avif','summer-small.webp','cover.woff2','serif.woff2','studio.css','studio.html','studio.js','site-editor.js','site-design.js','summer.png',...media].sort());
 }finally{
  await rm(tmp,{recursive:true});
 }

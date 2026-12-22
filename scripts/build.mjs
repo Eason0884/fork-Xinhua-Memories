@@ -3,7 +3,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {join} from 'node:path';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const assets=['network.js','app.js','settings.js','site-design.js','book.css','summer.png','plane.svg','serif.woff2','OFL.txt',
+const assets=['network.js','app.js','settings.js','site-design.js','book.css','summer.png','plane.svg','summer-tall.avif','summer-wide.avif','summer-small.webp','cover.woff2','serif.woff2','OFL.txt',
  'courtyard.mp3','rain.mp3','afterbell.mp3'];
 const studio=['studio.html','studio.js','site-editor.js','studio.css'];
 

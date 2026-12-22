@@ -188,9 +188,10 @@
   working=true;refresh();status('正在发布…');
   try{
    const result=await api('design',{version,design:draft});
+   try{localStorage.removeItem('p99.defaultDesign.v1')}catch{}
    if(current!==epoch)return;
    version=result.version;base=structuredClone(draft);
-   status('已发布版本 '+version+'，重新打开网站即可查看。');
+   status('已发布版本 '+version+'，本机重新打开可见，其他访客最多约 5 分钟后刷新可见。');
    if(changes.length)changes.at(-1).group='';
   }catch(e){if(current===epoch)status(e.message)}
   finally{if(current===epoch){working=false;refresh()}}

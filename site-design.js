@@ -13,7 +13,7 @@
   ['.yearFolder','folder','年级文件夹'],['#prefs','prefs','设置面板'],['#modal','dialog','对话框']
  ];
  const excluded='#visitorAccount,.ghAuthor,.useGithub,script,style,svg,blockquote,.entry,.print,.viewer,figure,.upload,.thumbs,.error,.privacyText,.check,.progress,[role=status],#toast,#counter,#lens,#songStatus,#sizeValue,#prefsStatus,#shareStatus,#submitted,#uploads,#light,#view,option,output,time';
- const publishedImages=[['cover','#view>img'],['logo','#logo img']].map(([k,sel])=>[k,$(sel),$(sel).getAttribute('src')]);
+ const publishedImages=[['cover','#view img'],['logo','#logo img']].map(([k,sel])=>[k,$(sel),$(sel).getAttribute('src')]);
  const originals=new WeakMap(),styles=new WeakMap(),links=new WeakMap();
  let state={theme:{},elements:{}},items=new Map(),scheduled=false,selection='',picking=false,onPick,onChange;
  const digest=value=>{
@@ -80,7 +80,7 @@
    add(el,key,label,node,placeholder);
   }
   // Archive entries have permanent negative IDs. Never put live submissions in site settings.
-  for(const el of $$('.entry[id^="n-"] > p')){
+  if(preview||Object.keys(state.elements).some(k=>k.startsWith('archive.')))for(const el of $$('.entry[id^="n-"] > p')){
    const node=el.firstChild;
    if(!node||node.nodeType!==3)continue;
    if(!originals.has(node))originals.set(node,node.data);
@@ -95,6 +95,7 @@
    ['.entry [data-act="reply"]','replyControl','回复按钮'],
    ['.entry [data-act="remove"],.print [data-act="remove"]','withdrawControl','撤回按钮']
   ]){
+   if(!preview&&!state.elements[key])continue;
    for(const el of $$(selector)){
     const node=key.endsWith('Control')?[...el.childNodes].find(n=>n.nodeType===3&&n.data.trim()):null;
     if(node&&!originals.has(node))originals.set(node,node.data);
@@ -107,12 +108,12 @@
   });
   for(const row of $$('.directory .row')){
    const b=boards[row.hash.slice(1)];
-   if(b)row.dataset.key=row.hash.slice(2)+' '+row.innerText+' '+b.name+' '+b.hint;
+   if(b)row.dataset.key=row.hash.slice(2)+' '+row.textContent+' '+b.name+' '+b.hint;
   }
   const brand=state.elements.brand?.text||($('.headline h1').textContent.trim()||title);
   const heading=book.querySelector('h2')?.textContent||pages[route];
   document.title=route==='home'?brand:(heading||'回忆录')+' · '+brand;
-  selectTab();
+  queueMeasurement();
   onChange?.([...items.values()].map(({el,...value})=>value));
  }
  function queue(){
@@ -127,11 +128,20 @@
   root.dataset.siteFont=t.font||'default';
   for(const [k,img,original] of publishedImages){
    const src=t[k]||original;
-   if(img.getAttribute('src')!==src)img.setAttribute('src',src);
+   if(img.getAttribute('src')===src)continue;
+   // A matching picture source takes precedence over img.src.
+   if(k==='cover')for(const source of img.parentElement.querySelectorAll('source')){
+    source.dataset.media??=source.media;
+    source.media=t.cover?'not all':source.dataset.media;
+   }
+   img.setAttribute('src',src);
   }
   scan();
  }
- const observer=new MutationObserver(queue);
+ const observer=new MutationObserver(changes=>{
+  // Search toggles one hidden attribute per thread. It doesn't change any labels.
+  if(changes.some(c=>c.type==='childList'||!c.target.matches('.entry,.row')))queue();
+ });
  function watch(){
   observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden']});
   addEventListener('hashchange',queue);
@@ -161,9 +171,21 @@
    pages:[...Object.entries(pages),...Object.entries(boards).map(([k,b])=>[k,b.name])]
   };
  }else{
+  // Persist only the time that the server confirmed the default theme.
+  // Never persist an edited page, uploaded cover, drafts or submission data here.
+  const key='p99.defaultDesign.v1';
+  try{
+   const age=Date.now()-Number(localStorage.getItem(key));
+   if(age>=0&&age<300000)return;
+  }catch{}
   api('design').then(design=>{
-   if(!design?.elements||!design.theme||(!Object.keys(design.elements).length&&!Object.keys(design.theme).length))return;
-   watch();apply(design);
+   if(!design?.elements||!design.theme)return;
+   if(!Object.keys(design.elements).length&&!Object.keys(design.theme).length){
+    try{localStorage.setItem(key,String(Date.now()))}catch{}
+    return;
+   }
+   if(Object.keys(design.elements).length)watch();
+   apply(design);
   }).catch(()=>{}); // Keep the default page usable when configuration cannot be read.
  }
 })();

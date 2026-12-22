@@ -22,7 +22,7 @@ await write('index.html',index.replace('<title>Project99</title>','<title>Projec
  .replaceAll('summer.png','summer.webp').replace('翻开回忆录<svg','翻开回忆录 · 阅读版<svg'));
 await write('book.css',(await read('book.css')).replaceAll('summer.png','summer.webp'));
 await write('summer.webp',await sharp(join(root,'summer.png')).webp({quality:76}).toBuffer());
-const assets=['network.js','app.js','settings.js','site-design.js','plane.svg','serif.woff2','OFL.txt','archive.json','courtyard.mp3','rain.mp3','afterbell.mp3'];
+const assets=['network.js','app.js','settings.js','site-design.js','plane.svg','summer-tall.avif','summer-wide.avif','summer-small.webp','cover.woff2','serif.woff2','OFL.txt','archive.json','courtyard.mp3','rain.mp3','afterbell.mp3'];
 for(const file of assets)await copyFile(join(root,file),join(out,file));
 let bytes=0;
 for(const file of ['index.html','book.css','summer.webp',...assets.filter(n=>!n.endsWith('.mp3')&&!n.endsWith('.txt')&&n!=='archive.json')]){

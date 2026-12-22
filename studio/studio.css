@@ -3,7 +3,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 body{margin:0;background:#081931;color:var(--paper);font:15px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif}
-body:before{content:"";position:fixed;inset:-25px;z-index:-1;background:linear-gradient(140deg,#0a264887,#081b3bcf 52%,#08182cf5),url('/summer.png') center / cover;filter:blur(18px) saturate(80%)}
+body:before{content:"";position:fixed;inset:-25px;z-index:-1;background:linear-gradient(140deg,#0a264887,#081b3bcf 52%,#08182cf5),url('/summer-small.webp') center / cover;filter:blur(18px) saturate(80%)}
 main{width:min(1180px,92%);margin:auto;padding:30px 0 54px}
 a,button,.btn{color:inherit;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:background .22s,transform .22s}
 button,.btn{border:1px solid var(--line);border-radius:40px;background:#ffffff10;min-height:40px;padding:9px 17px;font:inherit;font-size:14px}

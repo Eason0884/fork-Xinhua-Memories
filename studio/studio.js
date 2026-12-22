@@ -174,6 +174,7 @@ async function enter(signed=false){
  const version=++listVersion;
  if(signed){
   $('gate').hidden=true;
+  if(returnParams.get('usage')==='1')switchPanel(false,true);
   $('desk').hidden=$('logout').hidden=false;
   if(setupReturn){
    $('visitorRegistration').open=true;
@@ -189,7 +190,7 @@ async function enter(signed=false){
   const result=await api('list');
   if(version!==listVersion)return;
   items=result.items;
-  if(result.usage&&currentUsage===prior&&$('usage').hidden)renderUsage(result.usage);
+  if(result.usage&&currentUsage===prior&&($('usage').hidden||!prior))renderUsage(result.usage);
   filter();
  }catch(e){
   if(version===listVersion)$('summary').textContent=(items.length?'刷新失败，仍显示上次列表。':'投稿读取失败。')+'请点刷新重试，其他栏目仍可使用。';
@@ -393,37 +394,50 @@ function searchLog(){
  filters={query:$('logQuery').value,kind:$('logKind').value,day:$('logDay').value};
  loadLog(0);
 }
-let currentUsage=null,usageVersion=0;
-const planKeys=['expiry','storage','cdn','transfer'];
+let currentUsage=null,usageVersion=0,reportSource='manual';
+const dayMs=86400000;
+const num=n=>n.toLocaleString('zh-CN',{maximumFractionDigits:6});
 function resetUsage(){
  usageVersion++;
  currentUsage=null;
- $('planForm').reset();
- $('planDetails').open=false;
- $('cloudStats').replaceChildren();
- $('siteStats').replaceChildren();
- for(const id of ['cloudAlert','checked','usageStatus','planStatus'])$(id).textContent='';
+ $('planForm').reset();$('reportForm').reset();
+ $('planDetails').open=$('reportDetails').open=false;
+ for(const id of ['cloudStats','siteStats','quotaGroups','usageFields'])$(id).replaceChildren();
+ for(const id of ['cloudAlert','checked','usageStatus','planStatus','reportStatus','reportMessage','parseStatus'])$(id).textContent='';
+ $('consoleText').value='';
  $('calendar').hidden=$('cloudAlert').hidden=true;
- $('savePlan').disabled=true;
+ lockUsage(true);
+}
+function lockUsage(locked){
+ for(const id of ['savePlan','saveReport','syncUsage'])$(id).disabled=locked;
 }
 function bytes(n){
  if(n<1000)return n+' B';
  if(n<1e6)return (n/1000).toFixed(1)+' KB';
  return (n/1e6).toFixed(2)+' MB';
 }
-const dayMs=86400000;
+function putReport(report,source){
+ reportSource=source;
+ $('cycleStart').value=report?.start||'';
+ $('cycleEnd').value=report?.end||'';
+ for(const [key] of currentUsage.resources)$('u-'+key).value=report?.values[key]??'';
+}
 function renderUsage(data){
+ if(!data.resources){$('usageStatus').textContent='请刷新页面以获取新版用量配置。';return}
  currentUsage=data;
- const {time,limits,files,privateFiles,partial}=data;
+ const {time,limits,files,privateFiles,partial,resources}=data;
  const plan=data.plan||{};
+ const report=plan.report;
  const alerts=[];
  const day=new Date(time+8*3600000).toISOString().slice(0,10);
- const cloud=$('cloudStats'),site=$('siteStats');
- cloud.replaceChildren();site.replaceChildren();
- $('checked').textContent='支付宝云 · 网站统计更新于 '+logTime.format(time)+'（北京时间）';
- $('usageStatus').textContent=$('planStatus').textContent='';
- $('savePlan').disabled=false;
- for(const id of planKeys)$(id).value=plan[id]??'';
+ const stale=!!report&&(report.end?day>report.end||day<report.start:time-report.time>=31*dayMs);
+ const cloud=$('cloudStats'),site=$('siteStats'),groups=$('quotaGroups'),fields=$('usageFields');
+ for(const el of [cloud,site,groups,fields])el.replaceChildren();
+ $('checked').textContent='站内统计更新于 '+logTime.format(time)+' · 北京时间';
+ for(const id of ['usageStatus','planStatus','parseStatus','reportMessage'])$(id).textContent='';
+ $('expiry').value=plan.expiry||'';
+ $('consoleText').value='';
+ lockUsage(false);
  function reading(group,title,value,hint,ratio,alert){
   const warn=ratio>=.8;
   const card=element('article','',warn?'warn':'');
@@ -432,7 +446,7 @@ function renderUsage(data){
    const bar=element('progress');
    bar.max=1;bar.value=Math.min(ratio,1);bar.setAttribute('aria-label',title);
    card.append(bar);
-   hint=Math.floor(100*ratio)+'% · '+hint;
+   hint=(ratio>0&&ratio<.001?'<0.1':Math.floor(1000*ratio+1e-9)/10)+'% · '+hint;
   }
   if(warn)alerts.push(alert||title+'达到网站上限的 '+Math.floor(100*ratio)+'%');
   card.append(element('small',hint));
@@ -441,48 +455,130 @@ function renderUsage(data){
  const days=plan.expiry?(Date.parse(plan.expiry)-Date.parse(day))/dayMs:null;
  $('calendar').hidden=!(days>0);
  const due=days===null?'未设置':days<0?'已过登记日期':days===0?'今天到期':'还剩 '+days+' 天';
- reading(cloud,'续费倒计时',due,plan.expiry||'请填写官方到期日',days!==null&&days<=14?Infinity:null,'服务空间'+due+'，请核对续费状态');
- const measured=(partial?'至少 ':'')+bytes(data.stored);
- reading(cloud,'投稿文件占用',measured,plan.storage?'额度 '+plan.storage+' GB（按十进制估算）':'尚未填写云存储额度',plan.storage?data.stored/(plan.storage*1e9):null,'投稿文件已用至少 80% 的登记额度，请核对存储容量');
- reading(cloud,'CDN 流量 · 手动记录',plan.transfer==null?'未登记':plan.transfer+' / '+plan.cdn+' GB',plan.transfer==null?(plan.cdn?'额度 '+plan.cdn+' GB':'等待核对账单'):'记录于 '+logTime.format(plan.updated),plan.transfer==null?null:plan.transfer/plan.cdn,'登记的 CDN 已用量达到 80% 或以上，请核对本期流量');
- if(plan.transfer!=null&&time-plan.updated>=7*dayMs)alerts.push('流量记录已有 7 天未核对');
+ reading(cloud,'续费倒计时',due,plan.expiry?'到期日 '+plan.expiry+(plan.verified?' · 已同步':''):'请填写官方到期日',days!==null&&days<=14?Infinity:null,'服务空间'+due+'，请核对续费状态');
+ reading(cloud,'投稿文件占用',(partial?'至少 ':'')+bytes(data.stored),'关联的加密原图和缩略图 · 不含其他文件');
+ const known=stale||!report?[]:resources.filter(([key])=>report.values[key]!=null);
+ const peak=known.sort(([a,,,x],[b,,,y])=>report.values[b]/y-report.values[a]/x)[0];
+ reading(cloud,'最高用量占比',peak?num(Number((report.values[peak[0]]/peak[3]*100).toFixed(2)))+'%':'待同步',peak?peak[1]+' · '+peak[2]+'（共核对 '+known.length+' 项）':'来自 uniCloud 总览');
+ const source={manual:'手动登记',console:'控制台同步',paste:'总览导入'};
+ const period=report?.end?report.start+' 至 '+report.end:'未登记资源周期';
+ $('reportStatus').textContent=report?(stale?'上一期记录已停用，请同步本期数据。':'')+period+' · '+source[report.source]+'于 '+logTime.format(report.time)+'（北京时间）':plan.transfer!=null?'旧版 CDN 记录为 '+plan.transfer+' GB，未区分托管和存储。请重新同步。':'已载入标准版额度，待同步官方已用量。';
+ if(stale)alerts.push('用量记录不在当前资源周期，请重新同步');
+ else if(report&&time-report.time>=7*dayMs)alerts.push('云端用量已有 7 天未核对');
+ const sections=new Map();
+ for(const [key,group,title,max,unit] of resources){
+  if(!sections.has(group)){
+   const section=element('section','', 'quotaSection');
+   section.append(element('h3',group));
+   sections.set(group,section);
+   groups.append(section);
+  }
+  const used=stale?null:report?.values[key],has=used!=null;
+  const cap=(max>=10000&&max%10000===0?num(max/10000)+' 万':num(max)+' ')+unit;
+  const value=has?num(used)+' / '+num(max)+' '+unit:cap;
+  const hint=!has?'本期额度 · 已用待同步':(used>max?'已超过 ': '剩余 ')+num(Math.abs(max-used))+' '+unit;
+  reading(sections.get(group),title,value,hint,has?used/max:null,group+' · '+title+(used>=max?'已达到额度':'用量已达 80%'));
+  const label=element('label',group+' · '+title+'（'+unit+'）'),input=element('input');
+  input.type='number';input.step='any';input.min='0';input.max='10000000000000';input.id='u-'+key;input.placeholder='额度 '+cap;
+  label.append(input);fields.append(label);
+ }
+ putReport(stale?null:report,'manual');
  reading(site,'照片原图 · '+files+' 张',bytes(data.pictures)+' / '+bytes(limits.pictures),'建模 '+privateFiles+' 张，公开配图 '+(files-privateFiles)+' 张',data.pictures/limits.pictures);
  reading(site,'投稿条数',data.records+' / '+limits.records,'含留言、回复和照片投稿',data.records/limits.records);
  reading(site,'投稿记录大小',bytes(data.metadata)+' / '+bytes(limits.metadata),'包含文字、照片信息和审核备注',data.metadata/limits.metadata);
- $('cloudAlert').textContent=alerts.join('。')||'尚未设置 uniCloud 到期提醒，点击填写套餐信息';
+ $('cloudAlert').textContent=alerts.join('。')||'尚未设置 uniCloud 到期提醒，点击登记到期日';
  $('cloudAlert').hidden=!!plan.expiry&&!alerts.length;
 }
 async function refreshUsage(){
  const request=++usageVersion;
- $('refreshUsage').disabled=true;
- $('usageStatus').textContent='正在读取云端统计…';
+ $('refreshUsage').disabled=true;lockUsage(true);
+ $('usageStatus').textContent='正在读取站内统计和上次同步记录…';
  try{
   const next=await api('usage');
   if(request===usageVersion)renderUsage(next);
  }catch(e){if(request===usageVersion)$('usageStatus').textContent='读取失败，显示的可能是上次统计。请重试或前往官方控制台核对。'}
- finally{$('refreshUsage').disabled=false}
+ finally{$('refreshUsage').disabled=false;if(request===usageVersion)lockUsage(!currentUsage)}
 }
 $('usageTab').onclick=$('cloudAlert').onclick=()=>{
  switchPanel(false,true);
  if(!currentUsage&&!$('refreshUsage').disabled)refreshUsage();
- if(!currentUsage?.plan?.expiry)$('planDetails').open=true;
 };
 $('refreshUsage').onclick=refreshUsage;
-$('planForm').onsubmit=async event=>{
- event.preventDefault();
+async function saveUsage(body,status){
  if(!currentUsage||$('refreshUsage').disabled)return;
  const request=++usageVersion;
- const body={version:currentUsage.plan?.updated??null,expiry:$('expiry').value};
- for(const id of planKeys.slice(1))body[id]=$(id).value===''?null:$(id).valueAsNumber;
- $('savePlan').disabled=$('refreshUsage').disabled=true;
- $('planStatus').textContent='正在保存…';
+ body.version=currentUsage.plan?.updated??null;
+ lockUsage(true);$('refreshUsage').disabled=true;
+ $(status).textContent='正在保存…';
  try{
   const next=await api('plan',body);
   if(request!==usageVersion)return;
   renderUsage(next);
-  $('planStatus').textContent='已保存';
- }catch(e){if(request===usageVersion)$('planStatus').textContent=e.message}
- finally{$('refreshUsage').disabled=false;if(request===usageVersion)$('savePlan').disabled=false}
+  $(status).textContent=body.action==='renewal'?'已同步标准版到期日。官方总览未返回可确认的用量，原记录已保留。':body.source==='console'?'同步完成，已保存到云端。':'已保存';
+  if(body.action==='report')$('reportDetails').open=false;
+ }catch(e){if(request===usageVersion)$(status).textContent=e.message}
+ finally{$('refreshUsage').disabled=false;if(request===usageVersion)lockUsage(false)}
+}
+$('planForm').onsubmit=event=>{
+ event.preventDefault();
+ saveUsage({action:'expiry',expiry:$('expiry').value},'planStatus');
+};
+$('reportForm').oninput=()=>{reportSource='manual'};
+$('reportForm').onsubmit=event=>{
+ event.preventDefault();
+ const values={};
+ for(const [key] of currentUsage.resources){
+  const input=$('u-'+key);
+  if(input.value!=='')values[key]=input.valueAsNumber;
+ }
+ if(!Object.keys(values).length){$('reportMessage').textContent='请填写至少一项用量。';return}
+ saveUsage({action:'report',source:reportSource,report:{values,start:$('cycleStart').value,end:$('cycleEnd').value}},'usageStatus');
+};
+$('clearReport').onclick=()=>{
+ if(!currentUsage)return;
+ putReport(null,'manual');$('consoleText').value=$('parseStatus').textContent=$('reportMessage').textContent='';
+};
+$('parseUsage').onclick=async()=>{
+ if(!currentUsage)return;
+ const version=usageVersion;
+ try{
+  const {parseConsole}=await import('./quotas.js?v=1222p');
+  if(version!==usageVersion)return;
+  const report=parseConsole($('consoleText').value);
+  if(!report)throw Error();
+  putReport(report,'paste');
+  $('parseStatus').textContent='已识别 '+Object.keys(report.values).length+' 项，请核对后保存。';
+  $('consoleText').value='';
+ }catch{$('parseStatus').textContent='未能识别，请复制含项目名、已用量和额度的总览文字。'}
+};
+$('syncUsage').onclick=async()=>{
+ if(!currentUsage)return;
+ if(typeof window.syncProject99Usage!=='function'){
+  $('reportDetails').open=true;
+  $('usageStatus').textContent='当前浏览器未连接本机同步工具。请用「Project99 用量同步」快捷方式打开后台，或在下方粘贴总览。';
+  $('reportDetails').scrollIntoView({block:'nearest'});return;
+ }
+ const version=usageVersion;
+ $('usageStatus').textContent='请在官方窗口完成登录，正在核对服务空间和标准版用量…';
+ $('refreshUsage').disabled=true;lockUsage(true);
+ let result;
+ try{result=await window.syncProject99Usage()}catch{}
+ $('refreshUsage').disabled=false;
+ if(version!==usageVersion)return;
+ lockUsage(false);
+ if(!result?.report&&result?.expiry){
+  await saveUsage({action:'renewal',expiry:result.expiry},'usageStatus');
+  if(result.verify&&currentUsage){
+   const link=element('a','前往 DCloud 核对手机号 ↗','quotaLink');
+   link.href='https://dev.dcloud.net.cn/pages/user/info';link.target='_blank';link.rel='noopener noreferrer';
+   $('usageStatus').append(' 控制台要求重新核验手机号实名信息，核对后请重试。 ',link);
+  }
+  return;
+ }
+ if(!result?.report){$('usageStatus').textContent='未获取到可核对的总览，请检查官网登录状态或手动导入。已保留上次记录。';return}
+ const count=Object.keys(result.report.values).length;
+ if(count<currentUsage.resources.length&&!confirm('本次只识别出 '+count+' 项。保存后，其他未识别的用量将留空，是否继续？')){$('usageStatus').textContent='已取消，保留上次记录。';return}
+ await saveUsage({action:'report',source:'console',report:result.report,expiry:result.expiry},'usageStatus');
 };
 $('calendar').onclick=()=>{
  const plan=currentUsage?.plan;

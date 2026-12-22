@@ -164,10 +164,10 @@ export function makeStudio({visitors,db=storage,auth=sessions,key=process.env.ME
    }
    if(op==='usage'&&method==='GET')return send(usage((snapshot??await db.read()),now()));
    if(op==='plan'&&method==='POST'){
-    const plan=parsePlan(body||{},now());
-    check(plan,400,'请检查到期日及套餐额度。填写已用流量时也要填写流量额度。');
     const result=await update(db,data=>{
-     check((data.plan?.updated??null)===body.version,409,'套餐信息已更改，请刷新后重试。');
+     check((data.plan?.updated??null)===body?.version,409,'套餐信息已更改，请刷新后重试。');
+     const plan=parsePlan(body||{},now(),data.plan);
+     check(plan,400,'请核对日期、统计周期和各项用量。');
      data.plan=plan;
      return usage(data,now());
     });

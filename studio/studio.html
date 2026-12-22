@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>投稿管理 · Project99</title>
-<link rel="icon" href="/plane.svg"><link rel="stylesheet" href="/studio.css?v=1222i"><script defer src="/network.js?v=1222g"></script><script defer src="/studio.js?v=1222i"></script><script defer src="/site-editor.js?v=1222h"></script>
+<link rel="icon" href="/plane.svg"><link rel="stylesheet" href="/studio.css?v=1222p"><script defer src="/network.js?v=1222g"></script><script defer src="/studio.js?v=1222p"></script><script defer src="/site-editor.js?v=1222h"></script>
 <script defer src="/music-admin.js?v=1222i"></script>
 </head>
 <body>
@@ -108,29 +108,40 @@
 <p class="help">这些照片仅供校园建模。修改不会覆盖投稿原文，备注仅站主可见。投稿人仍可撤回，请同步清理已撤回的本地副本。</p>
 </div>
 <section id="usage" hidden>
-<div class="row heading"><div><h1>uniCloud 用量</h1><p id="checked" class="help"></p></div><button id="refreshUsage">刷新统计</button></div>
+<div class="row heading"><div><h1>uniCloud 用量</h1><p id="checked" class="help"></p></div>
+<div class="row"><button id="refreshUsage">刷新统计</button><button id="syncUsage" class="primary" disabled>同步用量</button></div></div>
 <p id="usageStatus" role="status"></p>
-<div class="cloudBox">
-<div class="row heading"><h2>服务空间</h2><a class="btn" href="https://unicloud.dcloud.net.cn/" target="_blank" rel="noopener noreferrer">核对账单与续费 ↗</a></div>
+<div class="cloudBox" id="spaceSummary">
+<div class="row heading"><h2>支付宝云 <span class="planBadge">标准版</span></h2><a class="btn" href="https://unicloud.dcloud.net.cn/" target="_blank" rel="noopener noreferrer">官方总览与续费 ↗</a></div>
 <div class="readings" id="cloudStats"></div>
-<p class="help">文件量按当前投稿关联的加密照片和缩略图计算，不含旧库、孤立文件或数据库。套餐、到期日及本期 CDN 已用量由站主核对后填写，实际计费请看官方账单。</p>
-<details id="planDetails"><summary>设置额度与到期提醒</summary>
-<form id="planForm">
-<div class="planFields">
-<label>服务空间到期日<input type="date" id="expiry" min="2000-01-01" max="2099-12-31"></label>
-<label>云存储额度（GB）<input type="number" step="any" min="0.000001" id="storage" placeholder="查看套餐详情"></label>
-<label>本期 CDN 额度（GB）<input type="number" step="any" min="0.000001" id="cdn" placeholder="查看套餐详情"></label>
-<label>本期 CDN 已用（GB）<input type="number" step="any" min="0" id="transfer" placeholder="查看用量监控"></label>
+<details id="planDetails"><summary>设置到期提醒</summary>
+<form id="planForm" class="row">
+<label>空间到期日 <input type="date" id="expiry" min="2000-01-01" max="2099-12-31"></label>
+<button class="primary" id="savePlan" disabled>保存日期</button><button type="button" id="calendar" hidden>下载续费日历</button><span role="status" id="planStatus"></span>
+</form>
+<p class="help">到期前 14 天，登录后台即可看到提醒。日历会提前 14、3、1 天提醒，续费后请更新日历。</p></details>
 </div>
-<p class="help">可留空。保存后各设备同步，已填流量的核对时间也会更新。到期前 14 天或用量达到 80% 时，登录后台即可看到提醒。跨计费周期请重新核对流量。</p>
-<div class="row"><button class="primary" id="savePlan">保存设置</button><span role="status" id="planStatus"></span></div>
+<div class="cloudBox">
+<div class="row heading"><h2>本期资源</h2><a class="quotaLink" href="https://doc.dcloud.net.cn/uniCloud/price.html#支付宝云" target="_blank" rel="noopener noreferrer">核对标准版额度 ↗</a></div>
+<p id="reportStatus" class="help" role="status"></p>
+<details id="reportDetails"><summary>从总览导入或手动登记</summary>
+<p class="help">在维护电脑上用「Project99 用量同步」打开后台，点击「同步用量」，在官方窗口打开本空间的总览。其他设备可以复制总览中的用量和额度，粘贴到下方。页面在本地识别数字，保存时仅提交下方数值和周期。</p>
+<label>官方总览的用量文字<textarea id="consoleText" maxlength="32000" placeholder="例如　网页托管 CDN 流量 1.2 GB / 10 GB"></textarea></label>
+<div class="row"><button id="parseUsage">识别用量</button><button id="clearReport">清空输入</button><span id="parseStatus" role="status"></span></div>
+<form id="reportForm">
+<div class="row quotaDates"><label>资源周期开始日<input type="date" id="cycleStart"></label><label>周期最后一天<input type="date" id="cycleEnd"></label></div>
+<div class="planFields" id="usageFields"></div>
+<p class="help">请按总览显示的周期核对日期。次数填完整数字，1 万次填 10000。保存将替换上一份用量，留空表示未核对。</p>
+<div class="row"><button class="primary" id="saveReport" disabled>保存本期用量</button><span id="reportMessage" role="status"></span></div>
 </form></details>
+<div id="quotaGroups"></div>
+<p class="help">资源随套餐周期重置。容量按每天的平均占用累计，持续存放 1 GB 共 30 天计 30 GB·天。云数据库还支持 400 个集合，每个集合 20 个索引。实际计费以官方账单为准。</p>
 </div>
 <div class="cloudBox"><h2>网站投稿上限</h2><div class="readings" id="siteStats"></div>
-<p class="help">达到任一上限都会影响新投稿。请先备份，再检查网站限制。续费不会改变这些上限。</p></div>
-<div class="cloudBox"><h2>离开后台后接收提醒</h2>
-<p class="help">在 uniCloud 控制台设置到期通知，并在支付宝云服务空间的「用量监控与报警」中核对云函数、数据库、云存储和 CDN。本站不会主动发送短信或邮件。</p>
-<div class="row"><a class="btn" href="https://unicloud.dcloud.net.cn/pages/product-alarm/rule-list" target="_blank" rel="noopener noreferrer">官方告警设置 ↗</a><a class="btn" href="https://doc.dcloud.net.cn/uniCloud/monitor/alipay-monitor.html" target="_blank" rel="noopener noreferrer">用量监控说明 ↗</a><button id="calendar" hidden>下载续费日历（提前 14、3、1 天）</button></div></div>
+<p class="help">这三项由网站自动统计，用于限制单次读取的数据规模。达到上限会影响新投稿，升级云套餐不会自动改变它们。</p></div>
+<div class="cloudBox"><h2>用量告警</h2>
+<p class="help">后台根据最近一次登记的用量提醒达到 80% 的项目。需要离开网站后也能收到通知，请在官方控制台设置资源告警。</p>
+<div class="row"><a class="btn" href="https://unicloud.dcloud.net.cn/pages/product-alarm/rule-list" target="_blank" rel="noopener noreferrer">官方告警设置 ↗</a><a class="btn" href="https://doc.dcloud.net.cn/uniCloud/space-usage.html" target="_blank" rel="noopener noreferrer">用量查询说明 ↗</a></div></div>
 </section>
 <section id="activity" hidden>
 <div class="row heading"><div><h1>网站日志</h1><p class="help">仅显示尚未撤回的网站投稿，时间为北京时间。匿名编号对应浏览器，编号和 IP 都不能证明本人身份。</p></div>

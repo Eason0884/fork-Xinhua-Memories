@@ -181,3 +181,36 @@ nav{max-width:100%;flex-wrap:wrap}
  .songNames{gap:6px}
  .songAdminHead h1{font-size:29px}
 }
+
+.planBadge{display:inline-flex;vertical-align:middle;color:#a0f3db;background:#90efd615;border:1px solid #93f3db38;border-radius:99px;letter-spacing:.04em;padding:3px 12px;font:500 14px/1.5 "Microsoft YaHei UI",sans-serif}
+#usage details{border-top:1px solid var(--line);padding-top:14px;margin-top:17px}
+#usage summary{width:fit-content}
+#usage .quotaLink{color:#b6f5e8;font-size:14px}
+#usage .quotaLink:hover{text-decoration:underline}
+#planForm,.quotaDates,#usage details .row{margin-top:14px}
+#planForm{align-items:flex-end}
+#planForm label{max-width:100%}
+#usage input{min-width:0;max-width:100%;font-variant-numeric:tabular-nums}
+#reportDetails textarea{min-height:90px}
+#parseStatus,#reportMessage{color:#ffda98}
+#usageFields{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:16px}
+#quotaGroups{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 0 0}
+.quotaSection{min-width:0;padding:17px 20px 12px;border:1px solid var(--line);background:#d4efff08;border-radius:19px}
+.quotaSection h3{font-size:17px;letter-spacing:.05em;font-weight:500;margin:0 0 7px;color:#b3efe2}
+.quotaSection article{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:baseline;padding:11px 0;overflow-wrap:anywhere}
+.quotaSection article+article{border-top:1px solid #ffffff17}
+.quotaSection strong{font-size:16px;font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+.quotaSection small,.quotaSection progress{grid-column:1/-1}
+.quotaSection progress{margin-top:7px;height:6px;width:100%;accent-color:#89efcf}
+.quotaSection .warn progress{accent-color:#ffbd70}
+.quotaSection .warn strong,.quotaSection .warn small{color:#ffcf8b}
+.quotaSection small{margin-top:4px;font-size:13px;text-align:right}
+@media(max-width:940px){#quotaGroups{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){
+ .quotaSection{padding:14px}
+ .quotaSection article{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 9px}
+ .quotaSection small{flex-basis:100%;text-align:left}
+ .quotaSection strong{font-size:15px;text-align:left}
+ #planForm label,.quotaDates label{width:100%;min-width:0}
+ #usage input[type=date]{display:block;appearance:none;min-height:44px}
+}

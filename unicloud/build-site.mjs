@@ -47,6 +47,7 @@ studio=replace(studio,"img.src=img.dataset.src;","window.projectNetwork.photo(im
 studio=replace(studio,"if(active&&$('photo').hasAttribute('src'))","if(active)");
 studio=replace(studio,"$('download').href=photoUrl(item.id)+'&download=1';","$('download').href='#download';");
 await write('studio.js',studio);
+await write('quotas.js',await read('studio/quotas.js'));
 await write('music-admin.js',await read('studio/music-admin.js'));
 for(const asset of ['music.js','music.css'])await write(asset,await read(asset));
 await write('site-editor.js',await read('studio/site-editor.js'));

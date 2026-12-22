@@ -192,13 +192,13 @@ export function makeStudio({visitors,db=storage,auth=sessions,key=process.env.ME
     const {kind='',day='',query='',page=0}=body||{};
     check(['','note','reply','wall','photos'].includes(kind)&&typeof day==='string'&&(!day||/^\d{4}-\d\d-\d\d$/.test(day)));
     check(typeof query==='string'&&query.length<=100&&Number.isSafeInteger(page)&&page>=0&&page<3000);
-    return send(activityPage(((snapshot??await db.read())).notes,secret,now(),{kind,day,query,page,lookupRegion:body?.withAddresses===true?regionFor:null}));
+    return send(activityPage(((snapshot??await db.read())).notes,secret,{kind,day,query,page,lookupRegion:body?.withAddresses===true?regionFor:null}));
    }
    if(op==='address'&&method==='POST'){
     check(Number.isSafeInteger(body?.id));
     const note=((snapshot??await db.read())).notes.find(n=>n.id===body.id);
-    const ip=readAddress(note,secret,now());
-    check(ip,404,'IP 未记录、已过期或投稿已撤回。');
+    const ip=readAddress(note,secret);
+    check(ip,404,'IP 未记录或投稿已撤回。');
     return send({ip,region:regionFor(ip)});
    }
    if((op==='photo'||op==='activityPhoto')&&method==='GET'){

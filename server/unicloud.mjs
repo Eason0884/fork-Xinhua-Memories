@@ -1,6 +1,5 @@
 import {createHmac,createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';
-import {clearExpired} from './activity.mjs';
 import sharp from 'sharp';
 import {request as httpsRequest,Agent} from 'node:https';
 import {lookup} from 'node:dns/promises';
@@ -168,7 +167,6 @@ export function connectCloud(config,master,request=transport){
    return {...doc.data,etag:doc.etag};
   },
   async commit({notes,rates,etag,plan}){
-   clearExpired(notes);
    const packed=notes.map(n=>{
     if(n.board!=='wall'||!n.photos.some(p=>p.hidden))return n;
     const held=[];

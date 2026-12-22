@@ -52,10 +52,13 @@ try{
  assert.equal(reply.status,201,JSON.stringify({...reply.result,reads,writes}));
  assert.equal(writes,1);
  assert.equal(data.notes.length,1);
+ data.notes[0].stamp='2001-02-03T00:00:00Z';
+ data.notes[0].address='opaque-test-record';
  conflict=true;
  const next=await call('notes','POST',{...payload,content:'Second reply'});
  assert.equal(next.status,201);
  assert.equal(writes,3);
+ assert.equal(data.notes.find(n=>n.id===reply.result.id).address,'opaque-test-record');
  assert.equal(data.notes.length,3);
  assert.equal(data.notes.filter(n=>n.id===77).length,1);
  assert.equal(data.notes.filter(n=>n.id===next.result.id).length,1);

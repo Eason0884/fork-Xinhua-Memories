@@ -42,7 +42,7 @@ export function activityPage(notes,key,now,{kind='',day='',query='',page=0}){
   if(kind&&type!==kind)continue;
   if(day&&new Date(Date.parse(n.stamp)+8*3600000).toISOString().slice(0,10)!==day)continue;
   const visitor=n.owner?derive(key,'visitor/'+n.owner).toString('hex').slice(0,12).toUpperCase():'未知';
-  if(needle&&![visitor,n.content,...n.photos.map(p=>p.location)].some(s=>s?.toLowerCase().includes(needle)))continue;
+  if(needle&&![visitor,n.content,n.signature,n.github?.login,...n.photos.map(p=>p.location)].some(s=>s?.toLowerCase().includes(needle)))continue;
   found.push({n,visitor,type});
  }
  found.reverse().sort((a,b)=>Date.parse(b.n.stamp)-Date.parse(a.n.stamp));
@@ -50,7 +50,7 @@ export function activityPage(notes,key,now,{kind='',day='',query='',page=0}){
   const {id,stamp,board,content,parent}=n;
   const source=parents.get(parent);
   const quote=parent?(parent<0?'原文档留言':source?.content?.slice(0,120)||'图片留言'):'';
-  return {id,stamp,board,content,quote,type,visitor,hasIP:!!n.address&&current(n,now),
+  return {id,stamp,board,content,...(n.signature?{signature:n.signature}:{}),...(n.github?{github:n.github.login}:{}),quote,type,visitor,hasIP:!!n.address&&current(n,now),
    photos:n.photos.map(({id,location})=>({id,location}))};
  });
  return {items,total:found.length,pages:Math.ceil(found.length/size)};

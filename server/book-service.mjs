@@ -32,9 +32,9 @@ function identity(req,res,secret){
 }
 function present(notes,board,owner){
  const visible=notes.filter(n=>n.board===board&&(board!==locationOnly||owner===n.owner));
- const card=n=>({id:n.id,parent:n.parent,content:n.content,stamp:n.stamp,mine:n.owner===owner,photos:n.photos.map(({id,location})=>({id,location})),replies:[]});
- const roots=visible.filter(n=>!n.parent).map(card).reverse();
- const page=roots.concat(structuredClone(original[board]||[]));
+ const card=n=>({id:n.id,parent:n.parent,content:n.content,...(n.github?{github:n.github}:{}),...(n.signature?{signature:n.signature}:{}),stamp:n.stamp,mine:n.owner===owner,photos:n.photos.map(({id,location})=>({id,location})),replies:[]});
+ const roots=visible.filter(n=>!n.parent).map(card);
+ const page=board===locationOnly||board==='wall'?roots.reverse():structuredClone(original[board]||[]).concat(roots);
  const byId=new Map(page.map(n=>[n.id,n]));
  for(const n of visible)if(n.parent)byId.get(n.parent)?.replies.push(card(n));
  return page;
@@ -63,7 +63,9 @@ function validate(input){
  }
  requireValue(parent===null||(!priv&&Number.isSafeInteger(parent)&&parent!==0));
  const content=text(input.content??'',2000,!files.length);
- return {board,parent,content,files,priv};
+ const signature=priv?'':text(input.signature??'',20);
+ requireValue(!/[<>\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(signature),'署名请使用单行文字，不含特殊控制字符。');
+ return {board,parent,content,files,priv,signature};
 }
 function approve(data,n,bucket){
  const now=Date.now();
@@ -79,9 +81,14 @@ function approve(data,n,bucket){
  const used=data.notes.concat(n).reduce((sum,r)=>sum+r.photos.reduce((a,p)=>a+p.size,0),0);
  requireValue(used<limits.pictures&&data.notes.length<limits.records&&Buffer.byteLength(JSON.stringify(data.notes))<limits.metadata,'存储空间已满，请联系维护者。',507);
 }
-async function create(db,input,{owner,bucket},address,studioKey){
- const {board,parent,content,files,priv}=validate(input);
- const note={id:key(),owner,board,parent,content,stamp:new Date().toISOString(),photos:[]};
+async function create(db,input,{owner,bucket},address,studioKey,visitors){
+ const {board,parent,content,files,priv,signature}=validate(input);
+ const note={id:key(),owner,board,parent,content,...(signature?{signature}:{}),stamp:new Date().toISOString(),photos:[]};
+ if(!priv&&input.githubToken){
+  requireValue(visitors,'当前未启用 GitHub 登录。',401);
+  try{note.github=visitors.author(owner,input.githubToken);note.signature=note.github.name}
+  catch{throw new RequestError(401,'GitHub 登录已过期，请重新登录或选择其他署名方式。')}
+ }
  if(input.auditNotice===true)attachAddress(note,address,studioKey);
  const pictures=[];
  let data=await db.read();
@@ -129,7 +136,7 @@ async function remove(db,id,owner){
  }
  throw new RequestError(409,'这次撤回未完成，请稍后重试。');
 }
-export function handle(db,secret,studioKey){
+export function handle(db,secret,studioKey,visitors){
  return async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('Cross-Origin-Resource-Policy','same-origin');
@@ -143,13 +150,21 @@ export function handle(db,secret,studioKey){
     requireValue(!headers['sec-fetch-site']||headers['sec-fetch-site']==='same-origin','请从本站提交。',403);
    }
    const user=identity(req,res,secret);
+   if(method==='POST'&&path==='visitorLogin'&&visitors){
+    try{return send(await visitors.login(req.siteOrigin,user.owner,req.body))}
+    catch(e){return send({error:e.visitorError?e.message:'暂时无法连接 GitHub，请稍后再试。'},400)}
+   }
    if(method==='POST'&&path==='notes'){
     requireValue(headers['content-type']?.split(';')[0]==='application/json');
     requireValue(Number(headers['content-length']||0)<4200000,'请分批提交照片。',413);
-    return send(await create(db,req.body,user,headers['x-vercel-forwarded-for'],studioKey),201);
+    return send(await create(db,req.body,user,headers['x-vercel-forwarded-for'],studioKey,visitors),201);
    }
    if(method==='DELETE'&&/^notes\/[1-9]\d{0,14}$/.test(path))return send(await remove(db,Number(path.slice(6)),user.owner));
    requireValue(method==='GET','请求无效。',405);
+   if(path==='design'){
+    const design=db.readDesign?(await db.readDesign()).design:{elements:{},theme:{}};
+    return send(design);
+   }
    let notes;
    try{({notes}=await db.read())}
    catch(error){

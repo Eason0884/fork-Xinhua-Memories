@@ -11,7 +11,7 @@ function replace(src,a,b){
  if(!src.includes(a))throw Error('Missing build marker '+a);
  return src.replaceAll(a,()=>b);
 }
-const policy='<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; connect-src '+new URL(endpoint).origin+'; img-src \'self\' data: blob:; media-src \'self\' blob:; style-src \'self\' \'unsafe-inline\'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">';
+const policy='<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; connect-src '+new URL(endpoint).origin+'; img-src \'self\' data: blob: https://avatars.githubusercontent.com; media-src \'self\' blob:; style-src \'self\' \'unsafe-inline\'; object-src \'none\'; base-uri \'none\'; form-action https://github.com">';
 for(const file of ['index.html','book.css','studio/studio.html','studio/studio.css']){
  let text=(await read(file)).replaceAll('summer.png','summer.webp').replace('<head>','<head>'+policy);
  if(file==='index.html')text=replace(text,'data-edition="archive"','data-edition="live"');
@@ -38,6 +38,8 @@ studio=replace(studio,"img.src=img.dataset.src;","window.projectNetwork.photo(im
 studio=replace(studio,"if(active&&$('photo').hasAttribute('src'))","if(active)");
 studio=replace(studio,"$('download').href=photoUrl(item.id)+'&download=1';","$('download').href='#download';");
 await write('studio.js',studio);
+await write('site-editor.js',await read('studio/site-editor.js'));
+await write('site-design.js',await read('site-design.js'));
 await write('network.js',replace(await read('unicloud/browser.js'),'__CLOUD_ENDPOINT__',JSON.stringify(endpoint)));
 await write('summer.webp',await sharp('summer.png').webp({quality:76}).toBuffer());
 await write('settings.js',replace(await read('settings.js'),"const url='https://xinhua-rev.cn/'+hash;","const url=new URL('./index.html'+hash,location.href).href;"));

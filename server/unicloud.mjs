@@ -139,6 +139,15 @@ export function connectCloud(config,master,request=transport){
   return result.saved;
  }
  const db={
+  async readVisitorApp(){return (await read('visitor-auth'))?.data||null},
+  async createVisitorApp(app){return write('visitor-auth',app,null)},
+  async readDesign(){
+   const doc=await read('design');
+   return doc?{...doc.data,etag:doc.etag}:{design:{elements:{},theme:{}},version:0,etag:null};
+  },
+  async saveDesign({design,version,etag}){
+   return write('design',{design,version},etag);
+  },
   async read(){
    const doc=await read('book');
    if(!doc)return {notes:[],rates:{}};

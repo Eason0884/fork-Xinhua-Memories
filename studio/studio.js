@@ -5,6 +5,41 @@ const fmt=(stamp,short=false)=>new Date(stamp).toLocaleString('zh-CN',{dateStyle
 const request=window.projectNetwork?.request||fetch;
 const imageRoute=url=>window.projectNetwork?.preferred(url)||url;
 const photoUrl=id=>imageRoute(`/api/studio?op=photo&id=${id}`);
+const visitorSetupKey='p99.visitor.registration';
+const returnParams=new URLSearchParams(location.search);
+let setupReturn=returnParams.has('code')||returnParams.has('error');
+async function visitorConfiguration(finish=false){
+ const label=$('registrationStatus'),button=$('registerVisitor');
+ button.disabled=true;
+ try{
+  let body;
+  if(finish){
+   const state=sessionStorage.getItem(visitorSetupKey);
+   if(!state||returnParams.get('state')!==state||!returnParams.get('code'))throw Error('已取消或授权过期，请重新启用。');
+   body={action:'finish',code:returnParams.get('code'),state};
+  }
+  const config=await api('visitorSetup',body);
+  label.textContent=config.ready?'已启用 GitHub 访客登录。':'请使用 Foamfish01 在 GitHub 上确认创建登录应用。无需授予仓库读写或邮箱权限。';
+  button.hidden=config.ready;button.disabled=false;
+  if(finish)sessionStorage.removeItem(visitorSetupKey);
+ }catch(e){label.textContent=e.message;button.disabled=false}
+}
+$('visitorRegistration').ontoggle=()=>{
+ if($('visitorRegistration').open&&!setupReturn&&!$('registrationStatus').textContent)visitorConfiguration();
+};
+$('registerVisitor').onclick=async()=>{
+ const button=$('registerVisitor');button.disabled=true;
+ try{
+  if(!mayLeave()||(window.siteEditor?.dirty()&&!confirm('前往 GitHub 会丢弃未发布的修改。继续吗？'))){button.disabled=false;return}
+  const result=await api('visitorSetup',{action:'begin'});
+  if(result.ready){await visitorConfiguration();return}
+  sessionStorage.setItem(visitorSetupKey,result.state);
+  const form=document.createElement('form'),input=document.createElement('input');
+  form.method='POST';form.action='https://github.com/settings/apps/new?state='+encodeURIComponent(result.state);
+  input.type='hidden';input.name='manifest';input.value=JSON.stringify(result.manifest);
+  form.append(input);document.body.append(form);form.submit();
+ }catch(e){$('registrationStatus').textContent=e.message;button.disabled=false}
+};
 if(location.hash||location.search)history.replaceState(null,'','/studio');
 let items=[],visible=[],active=null,busy=false;
 for(const [value,name] of Object.entries(labels)){
@@ -12,6 +47,7 @@ for(const [value,name] of Object.entries(labels)){
 }
 function locked(reason){
  sessionVersion++;listVersion++;
+ window.siteEditor?.clear();
  resetUsage();
  switchPanel(false);
  $('logFilters').reset();
@@ -104,7 +140,7 @@ function filter(keep=active?.id){
 }
 function setBusy(state){
  busy=state;
- for(const id of ['reload','find','filter','logout','place','memo','stage','modelsTab','activityTab','usageTab'])$(id).disabled=state;
+ for(const id of ['reload','find','filter','logout','place','memo','stage','modelsTab','activityTab','usageTab','designTab'])$(id).disabled=state;
 
  if(state)$('save').disabled=$('reset').disabled=true;
 }
@@ -119,6 +155,11 @@ async function enter(signed=false){
  if(signed){
   $('gate').hidden=true;
   $('desk').hidden=$('logout').hidden=false;
+  if(setupReturn){
+   $('visitorRegistration').open=true;
+   $('registrationStatus').textContent='正在确认 GitHub 应用…';
+   setupReturn=false;void visitorConfiguration(true);
+  }
   $('empty').hidden=$('edit').hidden=true;
  }
  listBusy(true);
@@ -155,7 +196,7 @@ $('login').onsubmit=async e=>{
 };
 
 $('logout').onclick=async()=>{
- if(!mayLeave())return;
+ if(!mayLeave()||(window.siteEditor?.dirty()&&!confirm('网站修改尚未发布，确定退出吗？')))return;
  locked('正在退出登录…');
  setBusy(true);
  $('loginButton').disabled=true;
@@ -216,18 +257,20 @@ $('export').onclick=()=>{
 const kinds={note:'留言',reply:'回复',wall:'照片墙',photos:'建模投稿 · 私密'};
 const logTime=new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Shanghai'});
 let logVersion=0,logPage=0,filters={},hideIP=()=>{};
-function switchPanel(log,cloud=false){
+function switchPanel(log,cloud=false,designer=false){
+ $('designer').hidden=!designer;
+ $('designTab').setAttribute('aria-pressed',String(designer));
  hideIP();
  logVersion++;
  filters={};
  $('events').replaceChildren();
  $('logStatus').textContent='';
  $('pager').hidden=true;
- $('models').hidden=log||cloud;
+ $('models').hidden=log||cloud||designer;
  $('usage').hidden=!cloud;
  $('usageTab').setAttribute('aria-pressed',String(cloud));
  $('activity').hidden=!log;
- $('modelsTab').setAttribute('aria-pressed',String(!log&&!cloud));
+ $('modelsTab').setAttribute('aria-pressed',String(!log&&!cloud&&!designer));
  $('activityTab').setAttribute('aria-pressed',String(log));
  if(log)searchLog();
 }
@@ -276,6 +319,7 @@ function eventCard(item){
  head.append(element('strong',[kinds[item.type],section].filter(Boolean).join(' · ')),visitor,element('time',logTime.format(new Date(item.stamp))));
  card.append(head);
  if(item.quote)card.append(element('blockquote',item.quote));
+ if(item.signature)card.append(element('strong',(item.github?'GitHub @'+item.github+' · ':'署名 · ')+item.signature));
  if(item.content)card.append(element('p',item.content));
  if(item.photos.length){
   const details=element('details');
@@ -437,6 +481,6 @@ $('prevPage').onclick=()=>loadLog(logPage-1);
 $('nextPage').onclick=()=>loadLog(logPage+1);
 $('large').onclose=()=>$('full').removeAttribute('src');
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hideIP()});
-window.onbeforeunload=e=>{if(dirty()){e.preventDefault();e.returnValue=''}};
+window.onbeforeunload=e=>{if(dirty()||window.siteEditor?.dirty()){e.preventDefault();e.returnValue=''}};
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 startStudio();

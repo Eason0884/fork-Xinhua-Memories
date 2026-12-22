@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {build} from '../scripts/build.mjs';
 
-for(const name of ['network.js','api/standby.mjs','app.js','settings.js','studio/studio.js','api/book.mjs','api/studio.mjs']){
+for(const name of ['network.js','api/standby.mjs','app.js','settings.js','studio/studio.js','site-design.js','studio/site-editor.js','api/book.mjs','api/studio.mjs']){
  execFileSync(process.execPath,['--check',name]);
 }
 const archive=JSON.parse(await readFile('archive.json','utf8'));
@@ -31,7 +31,7 @@ try{
  assert.equal(await readFile(join(tmp,'index.html'),'utf8'),html.replace('data-edition="archive"','data-edition="live"'));
  const media=['courtyard.mp3','rain.mp3','afterbell.mp3'];
  for(const name of ['network.js','app.js','settings.js','book.css',...media])assert.deepEqual(await readFile(join(tmp,name)),await readFile(name));
- assert.deepEqual((await readdir(tmp)).sort(),['OFL.txt','network.js','app.js','settings.js','book.css','index.html','plane.svg','serif.woff2','studio.css','studio.html','studio.js','summer.png',...media].sort());
+ assert.deepEqual((await readdir(tmp)).sort(),['OFL.txt','network.js','app.js','settings.js','book.css','index.html','plane.svg','serif.woff2','studio.css','studio.html','studio.js','site-editor.js','site-design.js','summer.png',...media].sort());
 }finally{
  await rm(tmp,{recursive:true});
 }

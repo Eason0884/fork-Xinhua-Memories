@@ -2,7 +2,7 @@
 // Copy to the isolated uniCloud function folder as index.js. auth.json stays outside Git.
 const {createHmac,timingSafeEqual}=require('node:crypto');
 const table='p99_notes';
-const allowed=new Set(['book','sessions','github']);
+const allowed=new Set(['book','sessions','github','design','visitor-auth']);
 const reply=(statusCode,value)=>({mpserverlessComposedResponse:true,statusCode,
  headers:{'content-type':'application/json','cache-control':'no-store'},body:JSON.stringify(value)});
 function verify(body,secret,now){

@@ -65,7 +65,7 @@ footer{bottom:clamp(26px,5.1vh,80px);justify-content:flex-end}
 .circle{width:45px;border-radius:50%}
 .focus header,.focus .headline,.focus .tour,.focus .credit{opacity:0;pointer-events:none}
 .focus #view:after{opacity:0}
-.inside #view img{scale:1.07;filter:blur(9px)}
+.inside #view img{scale:1.07;filter:blur(var(--site-blur,9px))}
 .inside header{position:relative;width:calc(100% - var(--edge)*2);right:auto}
 #book{width:min(1030px,90%);margin:clamp(62px,10vh,110px) auto 5vh;padding:clamp(28px,4vw,60px);border-radius:36px;outline:none;min-height:60vh}
 #book,dialog{color:var(--ink);background:linear-gradient(115deg,#ffffffed,#f2faffdd),#f1fff538;border:1px solid #ffffffdb;backdrop-filter:blur(30px) saturate(138%);-webkit-backdrop-filter:blur(30px) saturate(138%);box-shadow:inset 1px 1px 1px white,0 22px 70px #021f362e}
@@ -375,3 +375,47 @@ h1 span{font:inherit;margin:0}
  .tour{padding-inline:9px;letter-spacing:0}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}#light{display:none}}
+
+.signature{display:flex;gap:14px;align-items:center;margin-top:14px;font-size:14px;color:var(--muted)}
+.signature input{min-width:0;flex:1;border:1px solid var(--line);color:var(--ink);background:#ffffffb8;border-radius:13px;font:inherit;font-size:16px;padding:10px 14px}
+.meta strong{overflow-wrap:anywhere;max-width:100%}
+
+[data-design-hidden]{display:none!important}
+#view:after{background-color:rgb(0 10 28 / var(--site-shade,0))}
+html[data-site-font=serif] body{font-family:var(--song)}
+html[data-site-font=sans] :is(body,h1,h2,h3,#logo,.address){font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+html[data-picking] [data-pick-id]{cursor:crosshair}
+html[data-picking] [data-pick-id]:hover:not(:has([data-pick-id]:hover)),html[data-picking] [data-selected]{outline:2px solid #ffcf66;outline-offset:4px}
+
+.entry [data-corrected]::after{content:"管理员修订";display:inline-block;margin-left:10px;padding:1px 7px;font-size:11px;color:var(--muted);background:#1e64730f;border-radius:8px}
+
+.headerActions,.signRow,.useGithub,.ghAuthor{display:flex;align-items:center;gap:10px}
+.headerActions{flex:none}
+#visitorAccount{height:47px;padding:0 16px;font-size:14px;white-space:nowrap}
+#visitorAccount svg{fill:currentColor;stroke:none;width:21px;height:21px}
+#visitorAccount.signed{width:47px;border-radius:50%;padding:4px}
+#visitorAccount.signed img{width:100%;height:100%}
+.ghAvatar{width:25px;height:25px;border-radius:50%;background:#bad4d8;object-fit:cover}
+.ghAuthor{gap:7px;max-width:100%;flex-wrap:wrap;overflow-wrap:anywhere}
+.ghAuthor small{font-size:10px;letter-spacing:.03em;color:inherit;background:#1d6d6812;border:1px solid #336c701c;border-radius:9px;padding:0 6px}
+.useGithub,.signRow{margin-top:12px}
+.useGithub{padding:10px 12px;border-radius:14px;background:#276e670f;flex-wrap:wrap}
+.useGithub input{accent-color:var(--teal)}
+.useGithub>small{margin-left:auto;white-space:nowrap}
+.signRow .signature{margin:0;min-width:0;flex:1}
+#loginInline{font-size:13px;padding:10px 13px}
+@media(hover:hover){#visitorAccount:hover{transform:translateY(-2px)}}
+@media(max-width:1100px){#visitorAccount,#visitorAccount.signed{width:43px;height:43px;padding:4px}#visitorAccount span{display:none}.headerActions{gap:7px}}
+@media(max-width:760px){#visitorAccount,#visitorAccount.signed{width:42px;height:42px}}
+@media(max-width:360px){header{gap:5px}#logo{gap:4px;font-size:16px}.headerActions .write{padding-inline:10px;letter-spacing:0}.signature{gap:6px}.signRow{gap:6px}#loginInline{font-size:12px;padding-inline:9px}}
+@media(max-height:550px) and (orientation:landscape){#logo{font-size:0}.headerActions{gap:4px}#visitorAccount,#visitorAccount.signed,.headerActions .write{width:37px;height:37px}}
+
+@media(max-height:550px) and (orientation:landscape) and (max-width:710px){
+ :root{--edge:2.5vw}
+ header:has(.headerActions) nav.glass{left:46%;width:min(64vw,405px)}
+ header:has(.headerActions) nav a{padding-inline:2px}
+}
+@media(max-height:550px) and (orientation:landscape) and (max-width:520px){
+ header:has(.headerActions) nav.glass{left:43%;width:62vw}
+ header:has(.headerActions) nav a,header:has(.headerActions) #lens span{font-size:10px}
+}

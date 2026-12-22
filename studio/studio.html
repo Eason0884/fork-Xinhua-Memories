@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>投稿管理 · Project99</title>
-<link rel="icon" href="/plane.svg"><link rel="stylesheet" href="/studio.css"><script defer src="/network.js"></script><script defer src="/studio.js"></script>
+<link rel="icon" href="/plane.svg"><link rel="stylesheet" href="/studio.css?v=1222c"><script defer src="/network.js"></script><script defer src="/studio.js?v=1222c"></script><script defer src="/site-editor.js?v=1222c"></script>
 </head>
 <body>
 <main>
@@ -20,8 +20,54 @@
 </form>
 </section>
 <section id="desk" hidden>
-<nav aria-label="管理栏目"><button id="modelsTab" aria-controls="models" aria-pressed="true">建模投稿</button><button id="activityTab" aria-controls="activity" aria-pressed="false">网站日志</button><button id="usageTab" aria-pressed="false" aria-controls="usage">云用量</button></nav>
+<nav aria-label="管理栏目"><button id="modelsTab" aria-controls="models" aria-pressed="true">建模投稿</button><button id="activityTab" aria-controls="activity" aria-pressed="false">网站日志</button><button id="usageTab" aria-pressed="false" aria-controls="usage">云用量</button><button id="designTab" aria-pressed="false" aria-controls="designer">网站编辑</button></nav>
 <button hidden id="cloudAlert"></button>
+<details id="visitorRegistration"><summary>GitHub 访客登录</summary><p id="registrationStatus" role="status"></p><button class="primary" id="registerVisitor" disabled>前往 GitHub 启用</button></details>
+<section id="designer" hidden>
+ <div class="designTop"><div><h1>网站编辑</h1><p id="designStatus" role="status">载入当前版本…</p></div>
+  <div class="designActions"><button id="designReload">重新载入</button><button id="designUndo">撤销</button><button id="designReset">恢复默认</button><button class="primary" id="designPublish" disabled>发布到网站</button></div>
+ </div>
+ <div class="designGrid">
+  <div class="designStage">
+   <div class="designTools"><select id="designPage" aria-label="预览分区"><option value="home">首页</option></select>
+   <button id="designPick" aria-pressed="true">点选编辑</button><button id="designBrowse" aria-pressed="false">浏览</button><button id="designSize" aria-pressed="false">手机</button></div>
+   <iframe title="网站实时预览" id="designFrame" referrerpolicy="no-referrer"></iframe>
+   <small>点选页面上的文字或按钮即可修改。切换到「浏览」可打开菜单和表单，预览不会提交内容。</small>
+  </div>
+  <div id="designPanel">
+   <div class="designTools"><button id="designOne" aria-pressed="true">当前元素</button><button id="designAll" aria-pressed="false">全站样式</button></div>
+   <fieldset id="designFields" disabled>
+    <label>本页元素<select id="designElement"></select></label>
+    <label id="designTextLabel">显示文字<textarea rows="3" maxlength="500" id="designText" placeholder="留空使用默认文字"></textarea></label>
+    <label id="designUrlLabel">链接地址<input id="designUrl" type="url" maxlength="512" placeholder="https://"></label>
+    <div class="designPair">
+     <label>文字颜色<input type="color" data-prop="color"></label><label>背景颜色<input type="color" data-prop="background"></label>
+     <label>字号 · px<input type="number" data-prop="size" min="10" max="160" placeholder="自动"></label>
+     <label>字重<select data-prop="weight"><option value="">默认</option><option value="400">常规</option><option value="500">中等</option><option value="600">半粗</option><option value="700">粗体</option></select></label>
+     <label>左右偏移 · px<input type="number" data-prop="x" min="-100" max="100" placeholder="0"></label>
+     <label>上下偏移 · px<input type="number" data-prop="y" min="-100" max="100" placeholder="0"></label>
+     <label>圆角 · px<input type="number" data-prop="radius" min="0" max="100" placeholder="默认"></label>
+     <label id="designHide"><input type="checkbox" data-prop="hidden">隐藏元素</label>
+    </div>
+    <button id="designClear">恢复此元素</button>
+    <small>相同文案会同步更新。修改原文档会标注「管理员修订」。新投稿和署名只可调整样式。</small>
+   </fieldset>
+   <fieldset id="designTheme" hidden disabled>
+    <label>全站字体<select data-theme="font"><option value="default">默认混排</option><option value="serif">宋体</option><option value="sans">黑体</option></select></label>
+    <div class="designPair">
+     <label>主题色<input type="color" data-theme="teal"></label><label>正文颜色<input type="color" data-theme="ink"></label>
+     <label>辅助文字<input type="color" data-theme="muted"></label><label>蒙层 · %<input type="number" data-theme="shade" min="0" max="75"></label>
+     <label>内页模糊 · px<input type="number" data-theme="blur" min="0" max="30"></label>
+    </div>
+    <label>首页背景图<input type="file" data-image="cover" accept="image/jpeg,image/png,image/webp"></label>
+    <button data-clear-image="cover">使用原背景</button>
+    <label>左上角标志<input type="file" data-image="logo" accept="image/jpeg,image/png,image/webp"></label>
+    <button data-clear-image="logo">使用纸飞机</button>
+    <small>仅上传有权公开使用的图片。选择的图片先在本机压缩，发布后公开展示。</small>
+   </fieldset>
+  </div>
+ </div>
+</section>
 <div id="models">
 <div class="row heading"><div><h1>校园照片</h1><p id="summary"></p></div>
 <div class="row"><button id="reload">刷新</button><button id="export">导出位置清单</button></div></div>
@@ -73,7 +119,7 @@
 <div class="row heading"><div><h1>网站日志</h1><p class="help">仅显示尚未撤回的网站投稿，时间为北京时间。匿名编号对应浏览器，编号和 IP 都不能证明本人身份。</p></div>
 <button id="refreshLog">刷新</button></div>
 <form id="logFilters" autocomplete="off">
-<input type="search" id="logQuery" maxlength="100" placeholder="搜索正文、照片位置或匿名编号" aria-label="搜索正文、照片位置或匿名编号">
+<input type="search" id="logQuery" maxlength="100" placeholder="搜索正文、署名、照片位置或匿名编号" aria-label="搜索正文、署名、照片位置或匿名编号">
 <select id="logKind" aria-label="投稿类型"><option value="">全部投稿</option><option value="note">留言</option><option value="reply">回复</option><option value="wall">照片墙</option><option value="photos">建模投稿</option></select>
 <input type="date" id="logDay" aria-label="投稿日期（北京时间）">
 <button class="primary">查找</button><button type="reset">清空</button>

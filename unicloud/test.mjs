@@ -23,7 +23,18 @@ const cloud={
 globalThis.fetch=async url=>new Response(files.get(url.pathname.slice(1)));
 const password=bytes(),salt=randomBytes(16),visitor=bytes(),origin='https://local.test';
 const verifier=Buffer.concat([salt,scryptSync(password,salt,32,{N:32768,r:8,p:1,maxmem:67108864})]).toString('hex');
-const run=application(cloud,{dataKey:bytes(),studioKey:bytes(),origin,verifier,customOrigins:['https://campus.test']});
+async function githubRequest(url,params){
+ if(url.includes('/app-manifests/'))return {owner:{id:198755113},client_id:'fixture-client',client_secret:'fixture-secret',permissions:{}};
+ if(url.endsWith('/access_token')){
+  assert.equal(params.body.get('client_id'),'fixture-client');
+  assert.equal(params.body.get('code_verifier').length,43);
+  return {access_token:'fixture-token'};
+ }
+ assert.equal(url,'https://api.github.com/user');
+ assert.equal(params.headers.Authorization,'Bearer fixture-token');
+ return {id:778811,login:'fixture-user',name:'测试昵称'};
+}
+const run=application(cloud,{githubRequest,dataKey:bytes(),studioKey:bytes(),origin,verifier,customOrigins:['https://campus.test']});
 async function call(path,method='GET',body,session,owner=visitor,site=origin){
  const res=await run({httpMethod:'POST',headers:{origin:site},body:JSON.stringify({path,method,body,visitor:owner,session})},{CLIENTIP:'192.0.2.1'});
  return [res.statusCode,JSON.parse(res.body)];
@@ -39,12 +50,50 @@ const [,login]=await call(admin+'login','POST',{password});
 const session=login.session;
 assert(session);
 assert.equal((await call(admin+'list','GET',null,session))[0],200);
+assert.equal((await call(admin+'design'))[0],401);
+const design={theme:{teal:'#186760'},elements:{title:{text:'演示站点'},repo:{url:'https://github.com/'}}};
+assert.equal((await call(admin+'design','POST',{design,version:0}))[0],401);
+assert.equal((await call(admin+'design','POST',{design,version:0},session))[0],200);
+assert.equal((await call(admin+'design','POST',{design,version:0},session))[0],409);
+assert.equal((await call(admin+'design','GET',null,session))[1].version,1);
+assert.deepEqual((await call(book+'design'))[1],design);
+assert.equal(JSON.stringify([...rows]).includes('演示站点'),false);
+for(const bad of [{url:'javascript:false'},{html:'<div>'},{size:300},{color:'url(foo)'}]){
+ const invalid={theme:{},elements:{title:bad}};
+ assert.equal((await call(admin+'design','POST',{version:1,design:invalid},session))[0],400);
+}
+assert.equal((await call(admin+'visitorSetup','POST',{action:'begin'}))[0],401);
+const setup=(await call(admin+'visitorSetup','POST',{action:'begin'},session))[1];
+assert.equal(setup.manifest.redirect_url,origin+'/studio.html');
+assert.deepEqual(setup.manifest.default_permissions,{});
+const finish={action:'finish',state:setup.state,code:'fixture'};
+assert.equal((await call(admin+'visitorSetup','POST',{...finish,state:'invalid'},session))[0],400);
+assert.equal((await call(admin+'visitorSetup','POST',finish,session))[1].ready,true);
+const flow=(await call(book+'visitorLogin','POST',{action:'begin'}))[1];
+assert.equal(new URL(flow.url).searchParams.get('redirect_uri'),origin+'/index.html');
+const loginBody={action:'finish',state:flow.state,code:'visitor'};
+assert.equal((await call(book+'visitorLogin','POST',loginBody,null,bytes()))[0],400);
+const result=(await call(book+'visitorLogin','POST',loginBody))[1];
+assert.equal(result.profile.name,'测试昵称');
+assert(!JSON.stringify(result).includes('fixture-secret'));
+const memory={board:'t6',content:'sample',githubToken:result.token};
+assert.equal((await call(book+'notes','POST',memory,null,bytes()))[0],401);
+const noteId=(await call(book+'notes','POST',memory))[1].id;
+const signed=(await call(book+'board/t6'))[1].at(-1);
+assert.deepEqual(signed.github,result.profile);
+assert.equal(signed.signature,'测试昵称');
+assert(!JSON.stringify(signed).includes(result.token));
+assert.equal((await call(book+'notes/'+noteId,'DELETE'))[0],200);
+const anonymous={board:'t6',content:'plain',github:result.profile};
+const plainId=(await call(book+'notes','POST',anonymous))[1].id;
+assert.equal((await call(book+'board/t6'))[1].at(-1).github,undefined);
+assert.equal((await call(book+'notes/'+plainId,'DELETE'))[0],200);
 const data='data:image/jpeg;base64,'+jpeg.encode({data:Buffer.alloc(640*480*4,200),width:640,height:480}).data.toString('base64');
 for(const board of ['photos','wall','c1']){
  const [created,note]=await call(book+'notes','POST',{board,content:'sample',auditNotice:true,permission:true,publicWall:true,photos:[{location:'sample',data}]});
  assert.equal(created,201);
  const list=(await call(book+'board/'+board))[1];
- const id=list[0].photos[0].id;
+ const id=list.find(row=>row.id===note.id).photos[0].id;
  assert.equal((await call(book+'photo/'+id,'GET',null,null,bytes()))[0],board==='photos'?404:200);
  const picture=(await call(admin+'activityPhoto&id='+id+'&thumb=1','GET',null,session))[1];
  assert(jpeg.decode(Buffer.from(picture.jpeg,'base64')).width>0);

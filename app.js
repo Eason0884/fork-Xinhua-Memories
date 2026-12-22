@@ -29,6 +29,7 @@ const boards = Object.fromEntries([prompts,classes].flatMap((group,k)=>group.map
 boards.food={name:'食堂最好吃的饭',hint:'从文档开头的食堂专题，找找那一口熟悉的味道。'};
 // GitHub Pages serves the archive by default. Only the other two builds opt in.
 const mode=document.documentElement.dataset.edition;
+window.projectPreview=window.parent!==window&&new URLSearchParams(location.search).get('preview')==='1';
 const local=mode==='local';
 const published=!local&&mode!=='live';
 const privacyLink=mode==='live'?'<button type="button" class="privacyLink" data-act="privacy" aria-expanded="false">隐私说明</button>':'';
@@ -80,7 +81,7 @@ function photoGuide(){
 const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 const safe = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const picker = '<input hidden type="file" accept="image/jpeg,image/png,image/webp" multiple>';
-let route='', generation=0, records=[], toastTimer;
+let route='', generation=0, records=[], toastTimer, jumpToPost=null;
 let submissions=[], busy=false;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 function alertUser(message){
@@ -95,6 +96,7 @@ function popup(label,content,zoom=false){
  modal.showModal();
 }
 async function api(url,method='GET',payload){
+ if(method!=='GET'&&window.projectPreview)throw Error('预览模式不会提交或撤回内容。');
  if(published)return readArchive(url);
  let res;
  try {
@@ -250,10 +252,13 @@ function directory(isClass,counts){
  };
 }
 const date = new Intl.DateTimeFormat('zh-CN',{dateStyle:'medium',timeStyle:'short'});
+function byline(n){
+ return (n.github?githubBadge(n.github):n.signature?'<bdi>'+safe(n.signature)+'</bdi>':'匿名')+(n.mine?' · 我':'');
+}
 function entry(n){
  const photos=n.photos.map(p=>`<figure><button data-act="zoom" data-id="${p.id}" aria-label="查看大图"><img loading="lazy" src="${previewPath(p.id)}" alt="${safe(p.location||'回忆配图')}"></button><figcaption>${safe(p.location)}</figcaption></figure>`).join('');
  const isPrivate=route==='photos';
- return `<article class="entry" id="n${n.id}"><div class="meta"><strong>${isPrivate?'仅供建模':n.mine?'匿名 · 我':'匿名'}</strong><time>${n.stamp==='archive'?'原文档':date.format(new Date(n.stamp))}</time>
+ return `<article class="entry" id="n${n.id}"><div class="meta"><strong>${isPrivate?'仅供建模':byline(n)}</strong><time>${n.stamp==='archive'?'原文档':date.format(new Date(n.stamp))}</time>
  ${n.mine?`<button data-act="remove" data-id="${n.id}">撤回</button>`:''}
  ${!n.parent&&!isPrivate?`<button data-act="reply" data-id="${n.id}">${icon('reply')}${published?'写回复草稿':'回复'}</button>`:''}</div>
  ${n.content?`<p>${safe(n.content)}</p>`:''}${photos?`<div class="attachments">${photos}</div>`:''}
@@ -261,22 +266,22 @@ function entry(n){
 }
 function thread(){
  const {name,hint}=boards[route],room=route[0]==='c';
- const write=`<button class="main" data-act="write">${icon('pen')}${published?'写草稿':'写回忆'}</button>`;
+ const write=`<button class="main" data-act="writeHere">${icon('pen')}${published?'写草稿':'写回忆'}</button>`;
  book.innerHTML=`<div class="threadTop"><a href="#${room?'y2026':'topics'}" class="back">${icon('arrow')} ${room?'2026 届':'回忆话题'}</a>
  <button data-act="settings" aria-haspopup="dialog">${icon('sliders')}网页设置</button></div>
- <div class="line"><div><h2>${room?'2026 届 ':''}${name}</h2><p class="sub">${hint}</p></div>${records.length?write:''}</div>
+ <div class="line"><div><h2>${room?'2026 届 ':''}<span>${name}</span></h2><p class="sub">${hint}</p></div>${records.length?write:''}</div>
  ${records.length?records.map(entry).join(''):`<div class="empty">${icon('pen')}<p>${published?'原文档的这一页还是空白。':'这一页，等你写下第一句。'}</p>${write}</div>`}`;
  if(records.length){
   const area=document.createElement('div');
   area.className='line tools';
-  area.innerHTML=`<div class="sub" role="status"></div><label class="search">${icon('search')}<input type="search" placeholder="搜索本页留言和回复" aria-label="搜索本页留言和回复"></label>`;
+  area.innerHTML=`<div class="sub" role="status"></div><label class="search">${icon('search')}<input type="search" placeholder="搜索正文、回复或署名" aria-label="搜索正文、回复或署名"></label>`;
   book.querySelector('.line').after(area);
   const update=()=>{
    const input=area.querySelector('input').value.trim().toLowerCase();
    let found=0, replies=0;
    for(const item of records){
     const all=[item,...item.replies];
-    const show=all.some(n=>n.content.toLowerCase().includes(input));
+    const show=all.some(n=>[n.content,n.signature,document.getElementById('n'+n.id)?.querySelector(':scope > p')?.textContent].some(v=>v?.toLowerCase().includes(input)));
     $('#n'+item.id).hidden=!show;
     if(show){found++;replies+=item.replies.length}
    }
@@ -333,6 +338,11 @@ async function render(reset=true,next=location.hash.slice(1)){
   if(route==='wall')wallPage(records);
   else if(route==='photos')published?photoGuide():photosPage();
   else thread();
+  if(jumpToPost?.board===route){
+   const node=$('#n'+jumpToPost.id);
+   jumpToPost=null;
+   node?.scrollIntoView({block:'center',behavior:reduce.matches?'instant':'smooth'});
+  }
   if(mode==='live'&&data.archiveOnly){
    const notice=document.createElement('p');
    notice.className='sub';
@@ -442,24 +452,45 @@ function compose(parent,board,state={}){
   else draft(parent,board);
   return;
  }
+ refreshUser();
+ const profile=githubUser?.profile;
  const reply=parent?records.find(n=>n.id===parent):null;
- const name=wall?'照片墙':(board.startsWith('c')?'班级专区 · 2026 届 · ':'回忆话题 · ')+boards[board].name;
- popup(reply?'匿名回复':wall?'投稿到照片墙':'写一段回忆',`<form id="editor">
- ${reply?`<blockquote>${safe(reply.content.slice(0,90)||'一张回忆配图')}</blockquote>`:`<button type="button" class="destination" id="changeBoard">${icon('arrow')}<span>${name}</span><small>更改</small></button>`}
+ const name=wall?'照片墙':(board.startsWith('c')?'班级专区 · 2026 届 · ':'回忆话题 · ')+'<span>'+safe(boards[board].name)+'</span>';
+ popup(reply?'回复回忆':wall?'投稿到照片墙':'写一段回忆',`<form id="editor">
+ ${reply?`<blockquote>${safe((document.getElementById('n'+reply.id)?.querySelector(':scope > p')?.textContent||reply.content).slice(0,90)||'一张回忆配图')}</blockquote>`:`<button type="button" class="destination" id="changeBoard">${icon('arrow')}<span>${name}</span><small>更改</small></button>`}
  ${wall?`<button type="button" class="drop" id="add">${icon('photo')}选择或拖入照片<small>JPG、PNG、WebP · 最多 3 张</small></button>`:''}
  ${picker}<div class="thumbs"></div><small class="progress" role="status"></small>
+ ${profile?'<label class="useGithub"><input type="checkbox" id="useGithub" checked>'+githubBadge(profile)+'<small>使用此身份</small></label>':''}
+ <div class="signRow"><label class="signature">署名<input type="text" name="signature" maxlength="20" autocomplete="off" placeholder="选填，留空即匿名"></label>${liveSignIn&&!profile?'<button class="pale" id="loginInline" type="button">GitHub 登录</button>':''}</div>
  <textarea maxlength="2000" aria-label="${wall?'照片说明':'正文'}" placeholder="${reply?'想接着说些什么？':wall?'照片拍在哪里？有什么故事？（选填）':'从你还记得的那一刻写起……'}"></textarea>
  <div class="bar">${wall?'<small>说明将和照片一起展示</small>':`<button type="button" class="back" id="add">${icon('photo')}添加照片</button>`}<small id="counter"></small></div>
- ${wall?`<label class="check"><input type="checkbox" required>我有权公开分享这些照片，已征得出镜者同意，并确认在照片墙公开展示。</label><small>请避开正脸、姓名和联系方式。仅供校园复原的照片请去「建模投稿」。</small>`:local?'<small>内容仅对本机访客可见，请勿填写个人信息。</small>':'<small>文字和配图将匿名公开。请隐去真实姓名、正脸及联系方式，确认有权分享。保留浏览器数据才能撤回。</small>'} ${privacyLink}
+ ${wall?`<label class="check"><input type="checkbox" required>我有权公开分享这些照片，已征得出镜者同意，并确认在照片墙公开展示。</label><small>请避开正脸、姓名和联系方式。仅供校园复原的照片请去「建模投稿」。</small>`:local?'<small>内容仅对本机访客可见，请勿填写个人信息。</small>':'<small>文字、配图和所填署名将公开。建议用昵称，请隐去正脸及联系方式，确认有权分享。保留浏览器数据才能撤回。</small>'} ${privacyLink}
  ${privacyText}
- <div class="error" role="alert"></div><div class="bar"><small>${wall?'匿名公开 · 最多 3 张':'最多 3 张配图'}</small><button type="submit" class="main">${reply?'匿名回复':wall?'发布到照片墙':'匿名发布'}</button></div></form>`);
+ <div class="error" role="alert"></div><div class="bar"><small>${wall?'公开展示 · 最多 3 张':'最多 3 张配图'}</small><button type="submit" class="main">${reply?'匿名回复':wall?'发布到照片墙':'匿名发布'}</button></div></form>`);
  modal.scrollTop=0;
  const form=$('#editor'),field=form.querySelector('textarea'),items=state.items||[];
+ const signature=form.elements.signature,send=form.querySelector('[type=submit]');
+ const asGithub=$('#useGithub');
+ if(asGithub){
+  asGithub.checked=state.asGithub!==false;
+  asGithub.onchange=()=>signature.oninput();
+ }
+ const draftState=()=>({text:field.value,items,signature:signature.value,asGithub:asGithub?.checked});
+ if($('#loginInline'))$('#loginInline').onclick=()=>startVisitor($('#loginInline'),async()=>{
+  if($('#add').disabled)throw Error('照片正在处理中，请稍候。');
+  return {...draftState(),board,parent,items:await fitBatch(items)};
+ });
+ signature.value=state.signature||'';
+ signature.oninput=()=>{
+  form.querySelector('.signRow').hidden=!!asGithub?.checked;
+  if(!busy)send.textContent=wall?'发布到照片墙':(asGithub?.checked||signature.value.trim()?'署名':'匿名')+(reply?'回复':'发布');
+ };
+ signature.oninput();
  field.value=state.text||'';
  field.oninput=()=>$('#counter').textContent=`${field.value.length} / 2000`;
  field.oninput();
  if(!reply)$('#changeBoard').onclick=()=>{
-  if(!busy&&!$('#add').disabled)chooseDestination(wall?'start':board.startsWith('c')?'y2026':'topics',{text:field.value,items});
+  if(!busy&&!$('#add').disabled)chooseDestination(wall?'start':board.startsWith('c')?'y2026':'topics',draftState());
  };
  if(!wall)field.focus();
  const paint=()=>{
@@ -473,7 +504,7 @@ function compose(parent,board,state={}){
   e.preventDefault();
   if(wall&&!items.length){form.querySelector('.error').textContent='请至少选择一张照片。';return}
   if(!field.value.trim()&&!items.length){form.querySelector('.error').textContent='写几句话，或选一张照片。';field.focus();return}
-  await save(form,{board,parent,content:field.value,photos:items,publicWall:wall&&form.querySelector('[type=checkbox]').checked});
+  await save(form,{board,parent,content:field.value,...(asGithub?.checked?{githubToken:githubUser.token}:{signature:signature.value.trim()}),photos:items,publicWall:wall&&form.querySelector('[type=checkbox]').checked});
  };
 }
 let wallPictures=[];
@@ -481,11 +512,11 @@ function wallPage(notes){
  wallPictures=[];
  const cards=notes.map(n=>{
   const photos=n.photos.map(p=>{
-   const index=wallPictures.push({id:p.id,caption:n.content})-1;
+   const index=wallPictures.push({id:p.id,caption:[n.content,n.signature&&'— '+n.signature].filter(Boolean).join(' ')})-1;
    return `<button data-act="wall-view" data-id="${index}" aria-label="查看照片 ${index+1}"><img src="${previewPath(p.id)}" alt="${safe(n.content.slice(0,80)||'校园照片')}" loading="lazy" decoding="async"></button>`;
   }).join('');
   return `<article id="n${n.id}" class="print"><div class="prints set${n.photos.length}">${photos}</div>
-   ${n.content?`<p>${safe(n.content)}</p>`:''}<div class="meta"><time>${date.format(new Date(n.stamp))}</time>${n.mine?`<button data-act="remove" data-id="${n.id}">撤回</button>`:''}</div></article>`;
+   ${n.content?`<p>${safe(n.content)}</p>`:''}<div class="meta"><strong>${byline(n)}</strong><time>${date.format(new Date(n.stamp))}</time>${n.mine?`<button data-act="remove" data-id="${n.id}">撤回</button>`:''}</div></article>`;
  }).join('');
  const post=`<button class="main" data-act="wall-post">${icon('photo')}${published?'去互动版看照片':'投稿照片'}</button>`;
  book.innerHTML=`<div class="line"><div><h2>照片墙</h2><p class="sub">${published?'公开照片在互动版浏览和投稿。':'这里的照片公开可见。建模投稿不会出现在这里。'}</p></div>${cards?post:''}</div>
@@ -562,12 +593,10 @@ async function save(form,payload){
   const {id}=await api('notes','POST',{...payload,photos,...(mode==='live'?{auditNotice:true}:{})});
   if(payload.board==='photos')submissions=[];
   modal.close();
+  jumpToPost={board:payload.board,id};
   if(route!==payload.board)location.hash=payload.board;
-  else{
-   await render(false);
-   $('#n'+id)?.scrollIntoView({block:'center',behavior:reduce.matches?'instant':'smooth'});
-  }
-  alertUser(payload.board==='photos'?'已提交，仅供建模':payload.parent?'已匿名回复':'已匿名发布');
+  else await render(false);
+  alertUser(payload.board==='photos'?'已提交，仅供建模':'已'+(payload.githubToken||payload.signature?'署名':'匿名')+(payload.parent?'回复':'发布'));
  } catch(e){form.querySelector('.error').textContent=e.message}
  finally{busy=false;button.disabled=false;button.textContent=old}
 }
@@ -605,6 +634,7 @@ document.addEventListener('click',e=>{
   case 'focus':focusMode(!document.body.classList.contains('focus'));break;
   case 'retry':render();break;
   case 'close':modal.close();break;
+  case 'writeHere':if(Object.hasOwn(boards,route))compose(null,route);break;
   case 'write':chooseDestination();break;
   case 'wall-post':compose(null,'wall');break;
   case 'wall-view':viewWall(id);break;
@@ -649,4 +679,92 @@ for(let i=0;i<20;i++){
 addEventListener('hashchange',()=>{finishDrag();render()});
 addEventListener('resize',()=>{if(drag)finishDrag();else selectTab()});
 document.fonts.ready.then(selectTab);
-render();
+// GitHub sign-in is optional and never grants administrative permissions.
+const visitorSession='p99.github.session.v1',visitorFlow='p99.github.return.v1';
+let githubUser=null;
+const liveSignIn=mode==='live'&&!!window.projectNetwork?.photo&&!window.projectPreview;
+function githubAvatar(id){
+ return '<img class="ghAvatar" loading="lazy" referrerpolicy="no-referrer" alt="" src="https://avatars.githubusercontent.com/u/'+Number(id)+'?s=72&amp;v=4">';
+}
+function githubBadge(profile){
+ return '<span class="ghAuthor" title="GitHub · @'+safe(profile.login)+'">'+githubAvatar(profile.id)+'<bdi>'+safe(profile.name)+'</bdi><small>GitHub</small></span>';
+}
+function refreshUser(){
+ const account=$('#visitorAccount');
+ if(!account)return;
+ if(githubUser?.expires<=Date.now())githubUser=null;
+ const profile=githubUser?.profile;
+ account.innerHTML=profile?githubAvatar(profile.id):$('.repoLink svg').outerHTML+'<span>登录</span>';
+ account.title=profile?'GitHub · '+profile.name+'，点击退出':'使用 GitHub 登录';
+ account.setAttribute('aria-label',account.title);
+ account.classList.toggle('signed',!!profile);
+}
+async function startVisitor(button,editor){
+ if(button.disabled||busy||!liveSignIn)return;
+ if(!editor&&submissions.length){alertUser('先完成建模投稿，避免丢失已选照片。');return}
+ button.disabled=true;
+ try{
+  const data=await api('visitorLogin','POST',{action:'begin'});
+  if(new URL(data.url).origin!=='https://github.com')throw Error('授权地址异常。');
+  const draft=editor?await editor():null;
+  try{sessionStorage.setItem(visitorFlow,JSON.stringify({state:data.state,route,draft,time:Date.now()}))}
+  catch{throw Error('浏览器无法暂存当前草稿，请保存内容后从页面顶部登录。')}
+  location.assign(data.url);
+ }catch(e){
+  const error=editor&&$('#editor .error');
+  if(error)error.textContent=e.message;else alertUser(e.message);
+  button.disabled=false;
+ }
+}
+async function openBook(){
+ if(!liveSignIn&&!window.projectPreview){await render();return}
+ const account=document.createElement('button');
+ account.id='visitorAccount';
+ account.className='glass';
+ const wrap=document.createElement('div');
+ wrap.className='headerActions';
+ const write=$('header .write');
+ write.before(wrap);wrap.append(account,write);
+ if(window.projectPreview){refreshUser();await render();return}
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(visitorSession));
+  if(saved?.expires>Date.now()&&saved?.token&&saved?.profile?.login)githubUser=saved;
+ }catch{}
+ account.onclick=()=>{
+  refreshUser();
+  if(!githubUser)return startVisitor(account);
+  if(confirm('退出 GitHub 登录？已发布的署名会保留。')){
+   githubUser=null;
+   try{sessionStorage.removeItem(visitorSession)}catch{}
+   refreshUser();alertUser('已退出 GitHub 登录');
+  }
+ };
+ refreshUser();
+ const query=new URLSearchParams(location.search);
+ if(!query.has('code')&&!query.has('error')){await render();return}
+ history.replaceState(null,'',location.pathname);
+ let flow;
+ try{flow=JSON.parse(sessionStorage.getItem(visitorFlow));sessionStorage.removeItem(visitorFlow)}catch{}
+ if(!flow||flow.state!==query.get('state')||Date.now()-flow.time>600000){
+  await render();alertUser('授权已过期，请重新登录。');return;
+ }
+ history.replaceState(null,'',location.pathname+'#'+flow.route);
+ account.disabled=true;
+ const ready=render();
+ let message;
+ try{
+  if(!query.get('code'))throw Error('已取消 GitHub 登录。');
+  const data=await api('visitorLogin','POST',{action:'finish',code:query.get('code'),state:flow.state});
+  sessionStorage.setItem(visitorSession,JSON.stringify(data));
+  githubUser=data;message='已登录 GitHub · '+data.profile.name;
+ }catch(e){message=e.message}
+ account.disabled=false;refreshUser();
+ await ready;
+ const d=flow.draft;
+ if(d&&(Object.hasOwn(boards,d.board)||d.board==='wall')){
+  if(!d.parent||records.some(n=>n.id===d.parent))compose(d.parent,d.board,d);
+  else{popup('回复草稿','<p>未能打开原留言，请先复制草稿。</p><textarea readonly></textarea>');$('#modal textarea').value=d.text}
+ }
+ alertUser(message);
+}
+openBook();

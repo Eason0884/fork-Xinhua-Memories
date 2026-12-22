@@ -124,3 +124,27 @@ nav{max-width:100%;flex-wrap:wrap}
  .readings,.planFields{grid-template-columns:minmax(0,1fr);gap:16px}
  .readings article+article{border-top:1px solid var(--line);padding-top:14px}
 }
+
+.designTop,.designActions,.designTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.designTop{justify-content:space-between;margin:24px 0 16px}
+#designStatus{font-size:14px;color:var(--quiet);margin:5px 0;overflow-wrap:anywhere}
+.designGrid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:16px;align-items:start}
+.designStage,#designPanel{border:1px solid var(--line);border-radius:24px;background:linear-gradient(145deg,#ffffff12,#ceeaff05);padding:16px;min-width:0}
+.designTools{margin-bottom:14px}
+.designTools select{min-width:100px;flex:1;max-width:100%;font-size:14px}
+.designTools button{padding:8px 12px}
+.designTools [aria-pressed=true]{background:#e6f6ff;color:#153453}
+#designFrame{display:block;background:#0a1d30;width:100%;height:clamp(510px,68vh,820px);border:0;border-radius:14px;margin:0 auto 12px;transition:max-width .3s}
+#designFrame.phone{max-width:390px}
+#designPanel fieldset{display:grid;gap:14px;min-width:0;margin:0;padding:0;border:0}
+#designPanel label{min-width:0}
+#designPanel textarea{resize:vertical;min-height:72px}
+#designPanel input[type=color]{height:42px;padding:4px 7px;cursor:pointer}
+#designPanel input[type=file]{font-size:12px;padding:8px}
+.designPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#designHide{display:flex;align-items:center;gap:8px;padding-top:20px}
+#designHide input{width:18px;height:18px;margin:0}
+.designGrid small{display:block;line-height:1.65;font-size:13px}
+@media(max-width:940px){.designGrid{grid-template-columns:minmax(0,1fr)}#designFrame{height:54svh;min-height:340px}.designStage,#designPanel{padding:10px}.designTools{gap:5px}.designTools button{padding:7px 9px;font-size:13px}.designActions{gap:5px}.designActions button{font-size:13px;padding:7px 10px}}
+
+#visitorRegistration{margin-top:16px;color:var(--quiet);font-size:14px}#visitorRegistration summary{width:fit-content;cursor:pointer}#visitorRegistration p{margin:10px 0}

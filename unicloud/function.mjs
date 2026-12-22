@@ -1,3 +1,4 @@
+import {visitorLogin} from '../server/visitor-github.mjs';
 import {handle} from '../server/book-service.mjs';
 import {makeStudio} from '../server/studio-service.mjs';
 import {connectCloud} from '../server/unicloud.mjs';
@@ -19,8 +20,10 @@ export function application(cloud,config){
   const response=await gateway.handle({body:options.body},cloud,secret);
   return {ok:response.statusCode===200,json:()=>JSON.parse(response.body)};
  });
- const studio=makeStudio({...store,key:config.studioKey,verifier:config.verifier});
- const book=handle(store.db,store.rateKey,config.studioKey);
+ const visitors=visitorLogin({secret:config.studioKey,read:store.db.readVisitorApp,create:store.db.createVisitorApp,
+  origins:[config.origin,...(config.customOrigins||[])],request:config.githubRequest});
+ const studio=makeStudio({visitors,...store,key:config.studioKey,verifier:config.verifier});
+ const book=handle(store.db,store.rateKey,config.studioKey,visitors);
  const allowedOrigins=new Set([config.origin,...(config.customOrigins||[])]);
  return async(event,context)=>{
   const origin=event.headers?.origin||event.headers?.Origin;
@@ -39,7 +42,7 @@ export function application(cloud,config){
    if(typeof path!=='string'||path.length>300||!/^\/api\/(studio|book)\?/.test(path)||
       !['GET','POST','DELETE'].includes(method))return reject(400,'请求无效。');
    const admin=path.startsWith('/api/studio?');
-   if(admin&&raw.length>24000)return reject(413,'请求过大。');
+   if(admin&&raw.length>(path==='/api/studio?op=design'?510000:24000))return reject(413,'请求过大。');
    const cookie=admin?
     (typeof session==='string'&&/^[\da-f.]{124}$/.test(session)?'__Host-p99studio='+session:''):
     (typeof visitor==='string'&&/^[a-f0-9]{64}$/.test(visitor)?'__Host-m99='+visitor:'');
@@ -49,7 +52,7 @@ export function application(cloud,config){
     'x-vercel-forwarded-for':ip};
    const sent={};let output;
    const res={statusCode:200,setHeader(k,v){sent[k.toLowerCase()]=v},end(value){output=value}};
-   await (admin?studio:book)({method,url:path,headers,body},res);
+   await (admin?studio:book)({method,url:path,headers,body,siteOrigin:origin},res);
    if(Buffer.isBuffer(output))return reply(res.statusCode,{jpeg:output.toString('base64')});
    const data=JSON.parse(output);
    const token=sent['set-cookie']?.match(/^__Host-p99studio=([a-f0-9.]+);/);

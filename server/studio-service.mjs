@@ -4,6 +4,7 @@ import {githubFlow,studioHost as host} from './github.mjs';
 import {usage,parsePlan} from './usage.mjs';
 import sharp from 'sharp';
 import {activityPage,readAddress} from './activity.mjs';
+import {validDesign} from './design.mjs';
 import {passwordGate,passwordCookie} from './studio-password.mjs';
 
 const sessionsPath='memory99/v1/studio/session-list.json';
@@ -59,7 +60,7 @@ function monitor(db,auth,now){
   return pending;
  };
 }
-export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_STUDIO_KEY,githubOptions,verifier,now=Date.now}={}){
+export function makeStudio({visitors,db=storage,auth=sessions,key=process.env.MEMORY99_STUDIO_KEY,githubOptions,verifier,now=Date.now}={}){
  const health=monitor(db,auth,now);
  const secret=(key||'').trim();
  const passwords=verifier===undefined?null:passwordGate(secret,verifier);
@@ -80,7 +81,7 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
    check(headers.host===host,403,'请从回忆录正式站登录。');
    if(method!=='GET'){
     check(method==='POST'&&headers.origin==='https://'+host&&(!headers['sec-fetch-site']||headers['sec-fetch-site']==='same-origin'),403,'请求来源无效。');
-    check(headers['content-type']?.split(';')[0]==='application/json'&&Number(headers['content-length']||0)<16384);
+    check(headers['content-type']?.split(';')[0]==='application/json'&&Number(headers['content-length']||0)<(op==='design'?505000:16384));
    }
    if(op==='health'&&method==='GET'&&passwords){
     const ok=/^[a-f\d]{96}$/i.test(verifier)&&await health();
@@ -126,6 +127,20 @@ export function makeStudio({db=storage,auth=sessions,key=process.env.MEMORY99_ST
     setCookie('',0);return send({ok:true});
    }
    check(raw&&(await auth.read()).list.some(s=>s.expires>time&&s.session===idHash),401,'请先登录投稿后台。');
+   }
+   if(op==='visitorSetup'&&visitors){
+    try{return send(await visitors.configure(req.siteOrigin,headers.cookie,method==='POST'?body:null))}
+    catch(e){return send({error:e.visitorError?e.message:'无法连接 GitHub，请稍后再试。'},400)}
+   }
+   if(op==='design'){
+    check(db.readDesign&&db.saveDesign,503,'此环境没有连接网站编辑存储。');
+    const {version,design,etag}=await db.readDesign();
+    if(method==='GET')return send({version,design});
+    check(validDesign(body?.design),400,'请检查文字长度、HTTPS 链接、图片大小和样式设置。');
+    check(body.version===version,409,'网站已在其他窗口发布过，请重新载入后核对。');
+    const next={version:version+1,design:body.design};
+    check(await db.saveDesign({...next,etag}),409,'版本冲突，请重新载入后核对。');
+    return send({version:next.version});
    }
    if(op==='list'&&method==='GET'){
     const data=(snapshot??await db.read());

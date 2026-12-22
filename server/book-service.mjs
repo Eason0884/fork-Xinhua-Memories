@@ -8,6 +8,7 @@ const original=JSON.parse(readFileSync('archive.json','utf8'));
 const key=()=>randomBytes(6).readUIntBE(0,6)+1;
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const locationOnly='photos';
+const isRandomPath=path=>path==='random'||path.startsWith('random/');
 
 class RequestError extends Error{
  constructor(status,reason){super(reason);this.status=status}
@@ -38,6 +39,34 @@ function present(notes,board,owner){
  const byId=new Map(page.map(n=>[n.id,n]));
  for(const n of visible)if(n.parent)byId.get(n.parent)?.replies.push(card(n));
  return page;
+}
+// “随机选一条”只出现在回忆话题目录和话题页。
+// 不传 scope 时在全部话题（含食堂专题）里随机；传入 scope 时只在该话题里随机。
+// 回复、班级专区、照片墙和私密建模投稿都不参与；返回的字段只供弹窗显示。
+// 阅读版在 app.js 的 readArchive('random') 里使用同一规则，修改时请两边一起看。
+export function pickRandomMemory(archive,notes,scope='',random=Math.random){
+ const isTopic=board=>typeof board==='string'&&(board==='food'||board.startsWith('t'));
+ const inScope=board=>isTopic(board)&&(!scope||board===scope);
+ const readable=item=>typeof item.content==='string'&&item.content.trim();
+ const card=(board,item)=>({
+  board,
+  id:item.id,
+  content:item.content,
+  ...(item.github?{github:item.github}:{}),
+  ...(item.signature?{signature:item.signature}:{}),
+  stamp:item.stamp,
+  photos:(item.photos||[]).map(({id,location})=>({id,location}))
+ });
+ const pool=[];
+ for(const [board,items] of Object.entries(archive)){
+  if(!inScope(board))continue;
+  for(const item of items)if(readable(item))pool.push(card(board,item));
+ }
+ for(const item of notes){
+  if(!item.parent&&inScope(item.board)&&readable(item))pool.push(card(item.board,item));
+ }
+ if(!pool.length)return null;
+ return pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
 }
 async function prepare(item,privateMode){
  const location=text(item?.location??'',120,privateMode);
@@ -170,10 +199,16 @@ export function handle(db,secret,studioKey,visitors){
    try{({notes}=await db.read())}
    catch(error){
     // Public archival sections remain readable. Never treat unavailable photos as empty.
-    if(path!=='counts'&&!(path.startsWith('board/')&&Object.hasOwn(original,path.slice(6))))throw error;
+    if(path!=='counts'&&!isRandomPath(path)&&!(path.startsWith('board/')&&Object.hasOwn(original,path.slice(6))))throw error;
     console.error('Archive fallback',error?.code||'cloud');
     res.setHeader('X-Project99-Archive','1');
     notes=[];
+   }
+   if(isRandomPath(path)){
+    const scope=path.startsWith('random/')?path.slice(7):'';
+    const memory=pickRandomMemory(original,notes,scope);
+    requireValue(memory,'暂时没有可随机阅读的内容。',404);
+    return send(memory);
    }
    if(path==='counts'){
     const counts=Object.fromEntries(Object.entries(original).map(([b,items])=>[b,items.length]));

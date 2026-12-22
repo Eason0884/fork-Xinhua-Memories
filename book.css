@@ -102,6 +102,7 @@ h3{font:600 23px/1.45 var(--song)}
 .search svg{width:17px}
 .search input{padding:0;border:none;outline:none;background:none;border-radius:0;width:150px;font-size:14px}
 .search:focus-within{box-shadow:0 0 0 2px #307e7677}
+.directoryTools{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
 .directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
 .row{justify-content:flex-start;gap:14px;border-top:1px solid var(--line);padding:18px 1px;min-height:70px;font-size:16px}
 .row i{font:italic 20px Georgia;color:#397a73;min-width:28px}
@@ -123,6 +124,10 @@ h3{font:600 23px/1.45 var(--song)}
 :root[data-spacing=tight]{--post-pad:6px;--text-gap:2px;--reply-pad:3px;--leading:1.5}
 :root[data-spacing=loose]{--post-pad:23px;--text-gap:12px;--reply-pad:10px;--leading:1.95}
 .entry{border-top:1px solid var(--line);padding:var(--post-pad) 0}
+/* 随机回忆弹窗沿用留言的字号和时间样式，只把外框收成一张轻卡片。 */
+.randomMemory .entry{padding:18px 20px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(135deg,#ffffffc7,#eef9f5b5);box-shadow:0 8px 22px #174b4610}
+.randomMemory .entry p{margin:8px 0 0;font-size:var(--read-size);line-height:var(--leading)}
+.randomActions{margin-top:22px;justify-content:flex-end}
 .entry p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--read-size);line-height:var(--leading);margin:var(--text-gap) 0}
 .meta{gap:14px;font-size:13px;flex-wrap:wrap}
 .meta strong{font-size:14px;color:var(--teal)}
@@ -213,6 +218,8 @@ blockquote{margin:0;border-left:2px solid #307e7677;padding-left:14px;overflow-w
  .out{display:none}
  .circle{width:39px}
  .footTools{gap:6px}
+ .threadTop .randomInline{font-size:0;gap:0}
+ .directoryTools{width:100%}
  #book{width:94%;border-radius:24px;padding:24px 19px;margin-top:105px}
  .line{align-items:flex-start;flex-wrap:wrap;margin-bottom:20px}
  .search,.search input{width:100%}
@@ -333,6 +340,7 @@ h1 span{font:inherit;margin:0}
 .threadTop,.prefRow,.density{display:flex;align-items:center}
 .threadTop,.prefRow{justify-content:space-between;gap:12px}
 .threadTop{margin-bottom:18px}
+.threadActions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
 .threadTop .back{margin:0}
 .threadTop button{color:var(--teal);font-size:14px;gap:6px;padding:7px 0}
 .threadTop button svg{width:17px}

@@ -3,7 +3,9 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const book = $('#book'), modal = $('#modal');
 const title='Project99';
-const pages={topics:'回忆话题',classes:'班级专区',y2026:'2026 届',wall:'照片墙',photos:'建模投稿'};
+const cohorts={y2026:13,y2027:13,y2028:13};
+const isYear=key=>Object.hasOwn(cohorts,key);
+const pages={topics:'回忆话题',classes:'班级专区',...Object.fromEntries(Object.keys(cohorts).map(key=>[key,key.slice(1)+' 届'])),wall:'照片墙',photos:'建模投稿'};
 const prompts = [
  ['那些集体活动中的事','军训、学农、运动会……哪一次让你觉得，幸好我们在一起？'],
  ['想对大学说的话','在走进下一座校园之前，你想先和它说些什么？'],
@@ -24,8 +26,17 @@ const prompts = [
  ['毕业后才发现的新华习惯','离开马场道以后，有哪个小习惯一直跟着你？'],
  ['还想和这届同学一起做的事','要是明天全班又到齐了，我们先去做什么？']
 ];
-const classes = Array.from({length:13},(_,i)=>[`${i+1} 班`,`2026 届 ${i+1} 班，给那间熟悉的教室留句话吧。`]);
-const boards = Object.fromEntries([prompts,classes].flatMap((group,k)=>group.map(([name,hint],i)=>[`${k?'c':'t'}${i+1}`,{name,hint}])));
+const boards=Object.fromEntries(prompts.map(([name,hint],i)=>['t'+(i+1),{name,hint}]));
+// Keep 2026 links and drafts intact. Later cohorts use cYYYYNN.
+for(const [year,count] of Object.entries(cohorts)){
+ for(let number=1;number<=count;number++){
+  const id=year==='y2026'?'c'+number:'c'+year.slice(1)+String(number).padStart(2,'0');
+  const name=number+' 班';
+  boards[id]={year,number,name,hint:pages[year]+' '+name+'，给那间熟悉的教室留句话吧。'};
+ }
+}
+const inGroup=group=>Object.entries(boards).filter(([,b])=>(b.year||'topics')===group);
+const boardTitle=(b,separator=' ')=>(b.year?pages[b.year]+separator:'')+b.name;
 boards.food={name:'食堂最好吃的饭',hint:'从文档开头的食堂专题，找找那一口熟悉的味道。'};
 // GitHub Pages serves the archive by default. Only the other two builds opt in.
 const mode=document.documentElement.dataset.edition;
@@ -58,7 +69,7 @@ async function readArchive(path){
  return data[path.slice(6)]||[];
 }
 function draft(parent,board){
- popup('写在这台设备上',`<form id="draft"><p>${board.startsWith('c')?'2026 届 · ':''}${boards[board].name}</p>
+ popup('写在这台设备上',`<form id="draft"><p>${boardTitle(boards[board],' · ')}</p>
  <textarea maxlength="2000" placeholder="从你还记得的那一刻写起……" aria-label="草稿"></textarea>
  <small>草稿只保存在当前浏览器，其他人看不到。每个话题和回复各存一份，清除网站数据后会丢失。</small>
  <p class="error" role="alert"></p><div class="bar"><button type="button" class="pale" id="erase">删除草稿</button><button type="submit" class="main">保存草稿</button></div></form>`);
@@ -166,7 +177,7 @@ function positionLens(left,width){
 let tabLayout;
 function selectTab(measure=false){
  if(drag)return;
- const target=route==='y2026'?'classes':boards[route]?(route.startsWith('c')?'classes':'topics'):route;
+ const target=isYear(route)||boards[route]?.year?'classes':boards[route]?'topics':route;
  if(measure||!tabLayout){
   const origin=nav.getBoundingClientRect().left+nav.clientLeft;
   tabLayout=tabs.map(a=>{
@@ -258,7 +269,7 @@ function finishDrag(e,commit=false){
  if(active)selectTab(true);
  // Some touch browsers omit click after pointer capture. A tap in a
  // discussion should still lead back to its parent directory.
- else if(commit&&e.pointerType==='touch'&&(boards[route]||route==='y2026')){
+ else if(commit&&e.pointerType==='touch'&&(boards[route]||isYear(route))){
   const b=boxes[start];
   if(e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom){
    blockClick=true;
@@ -278,19 +289,18 @@ window.addEventListener('blur',()=>finishDrag());
 window.addEventListener('keydown',e=>{if(e.key==='Escape')finishDrag()});
 function yearsPage(){
  book.innerHTML=`<h2>班级专区</h2><p class="sub">选择毕业年份，回到自己的班级。</p>
- <div class="years"><a class="yearFolder" href="#y2026">
+ <div class="years">${Object.entries(cohorts).map(([year,count])=>`<a class="yearFolder" href="#${year}">
   <span class="folio" aria-hidden="true"><i></i><i></i><i></i></span>
-  <span class="folderFace"><strong>2026 届</strong><span>${classes.length} 个班级 ${icon('arrow')}</span></span>
- </a></div>`;
+  <span class="folderFace"><strong>${pages[year]}</strong><span>${count} 个班级 ${icon('arrow')}</span></span>
+ </a>`).join('')}</div>`;
 }
-function directory(isClass,counts){
- const key=isClass?'c':'t';
- const heading=isClass?'2026 届':'回忆话题';
- const rows=Object.entries(boards).filter(([id])=>id[0]===key||(!isClass&&id==='food')).map(([id,b])=>
-  `<a class="row" href="#${id}" data-key="${id.slice(1)} ${b.name} ${b.hint}">
+function directory(group){
+ const isClass=isYear(group),heading=pages[group];
+ const rows=inGroup(group).map(([id,b])=>
+  `<a class="row" href="#${id}" data-key="${b.year?b.name:id.slice(1)+' '+b.name+' '+b.hint}">
     ${isClass?`<b>${b.name}</b>`:`<i>${id==='food'?'※':id.slice(1).padStart(2,'0')}</i>${b.name}`}
-    <small>${counts[id]?counts[id]+' 条':''}</small>${icon('chev')}</a>`).join('');
- book.innerHTML=`${isClass?`<a class="back" href="#classes">${icon('arrow')} 班级专区</a>`:''}<div class="line"><div><h2>${heading}</h2><p class="sub">${isClass?'2026 届，回自己的班里坐坐。':'18 个话题和 1 个食堂专题，来自 2026 届新华同学的接龙。'}</p></div>
+    <small></small>${icon('chev')}</a>`).join('');
+ book.innerHTML=`${isClass?`<a class="back" href="#classes">${icon('arrow')} 班级专区</a>`:''}<div class="line"><div><h2>${heading}</h2><p class="sub">${isClass?heading+'，回自己的班里坐坐。':'18 个话题和 1 个食堂专题，来自 2026 届新华同学的接龙。'}</p></div>
  <label class="search">${icon('search')}<input type="search" aria-label="查找分区" placeholder="${isClass?'找班级':'搜索话题'}"></label></div>
  <div class="directory ${isClass?'classes':''}">${rows}</div><p class="sub" id="none" hidden>没找到匹配的${isClass?'班级':'话题'}，换个词试试。</p>`;
  $('.search input').oninput=e=>{
@@ -314,12 +324,12 @@ function entry(n){
  ${n.replies.length?`<div class="answers">${n.replies.map(entry).join('')}</div>`:''}</article>`;
 }
 function thread(){
- const {name,hint}=boards[route],room=route[0]==='c';
+ const {name,hint,year}=boards[route];
  const write=`<button class="main" data-act="writeHere">${icon('pen')}${published?'写草稿':'写回忆'}</button>`;
- book.innerHTML=`<div class="threadTop"><a href="#${room?'y2026':'topics'}" class="back">${icon('arrow')} ${room?'2026 届':'回忆话题'}</a>
+ book.innerHTML=`<div class="threadTop"><a href="#${year||'topics'}" class="back">${icon('arrow')} ${pages[year||'topics']}</a>
  <button data-act="settings" aria-haspopup="dialog">${icon('sliders')}网页设置</button></div>
- <div class="line"><div><h2>${room?'2026 届 ':''}<span>${name}</span></h2><p class="sub">${hint}</p></div>${records.length?write:''}</div>
- ${records.length?records.map(entry).join(''):`<div class="empty">${icon('pen')}<p>${published?'原文档的这一页还是空白。':'这一页，等你写下第一句。'}</p>${write}</div>`}`;
+ <div class="line"><div><h2>${year?pages[year]+' ':''}<span>${name}</span></h2><p class="sub">${hint}</p></div>${records.length?write:''}</div>
+ ${records.length?records.map(entry).join(''):`<div class="empty">${icon('pen')}<p>${published?(year&&year!=='y2026'?'去互动版查看班级留言，也可以先在这里写草稿。':'原文档的这一页还是空白。'):'这一页，等你写下第一句。'}</p>${write}</div>`}`;
  if(records.length){
   const area=document.createElement('div');
   area.className='line tools';
@@ -365,8 +375,8 @@ function openPage(){
 }
 function pendingPage(){
  const board=boards[route];
- const heading=board?(route.startsWith('c')?'2026 届 ':'')+board.name:pages[route];
- const parent=route.startsWith('c')?'y2026':'topics';
+ const heading=board?boardTitle(board):pages[route];
+ const parent=board?.year||'topics';
  // Display navigation immediately, even on a slow data connection.
  book.innerHTML=(board?`<div class="threadTop"><a href="#${parent}" class="back">${icon('arrow')} ${pages[parent]}</a></div>`:'')+
   '<h2>'+safe(heading)+'</h2>'+(board?'<p class="sub">'+safe(board.hint)+'</p>':'')+
@@ -423,7 +433,7 @@ async function render(reset=true,next=location.hash.slice(1)){
  $('#home').hidden=!index;
  book.hidden=index;
  document.body.classList.toggle('inside',!index);
- document.title= index?title:`${boards[route]?.name||pages[route]} · ${title}`;
+ document.title= index?title:`${boards[route]?boardTitle(boards[route]):pages[route]} · ${title}`;
  selectTab();
  if(reset&&!drag)scrollTo(0,0);
  if(index)return;
@@ -432,7 +442,7 @@ async function render(reset=true,next=location.hash.slice(1)){
   book.replaceChildren(...drag.original.nodes);
   return;
  }
- const group=['topics','y2026'].includes(route);
+ const group=route==='topics'||isYear(route);
  if(reset){
   if(!group&&route!=='classes'&&!(published&&route==='wall'))pendingPage();
   openPage();
@@ -441,7 +451,7 @@ async function render(reset=true,next=location.hash.slice(1)){
   if(route==='classes')return yearsPage();
   if(route==='wall'&&published)return wallPage([]);
   if(group){
-   directory(route==='y2026',{});
+   directory(route);
    const counts=await api('counts').catch(()=>null);
    if(generation!==current||!counts||counts.archiveOnly)return;
    for(const row of book.querySelectorAll('.directory a.row')){
@@ -539,7 +549,7 @@ function fileEvents(form,button,items,limit,paint){
  button.ondrop=e=>{e.preventDefault();button.classList.remove('drag');add(e.dataTransfer.files)};
 }
 function chooseDestination(step='start',draftState){
- const isClass=step==='y2026';
+ const isClass=isYear(step);
  const back=step==='start'?'':isClass?'classes':'start';
  const menu=[
   ['classes','班级专区','按毕业届别和班级投稿','folder'],
@@ -548,11 +558,11 @@ function chooseDestination(step='start',draftState){
  ];
  let options;
  if(step==='start')options=menu;
- else if(step==='classes')options=[['y2026','2026 届',classes.length+' 个班级','folder']];
- else options=Object.entries(boards).filter(([id])=>id.startsWith('c')===isClass).map(([id,b])=>[id,b.name]);
+ else if(step==='classes')options=Object.entries(cohorts).map(([year,count])=>[year,pages[year],count+' 个班级','folder']);
+ else options=inGroup(step).map(([id,b])=>[id,b.name]);
  const buttons=options.map(([key,name,note,symbol])=>`<button type="button" data-pick="${key}">
   ${symbol?`<i>${icon(symbol)}</i>`:''}<span>${name}${note?`<small>${note}</small>`:''}</span>${icon('chev')}</button>`).join('');
- popup(({start:'写回忆',classes:'选择毕业届别',topics:'选择回忆话题',y2026:'2026 届 · 选择班级'})[step],
+ popup(isClass?pages[step]+' · 选择班级':({start:'写回忆',classes:'选择毕业届别',topics:'选择回忆话题'})[step],
   `${back?`<button type="button" class="back" id="up">${icon('arrow')} ${isClass?'选择毕业届别':'选择投稿位置'}</button>`:''}
   <div class="choices ${isClass?'chooseClass':''}">${buttons}</div>`);
  modal.scrollTop=0;
@@ -574,7 +584,7 @@ function compose(parent,board,state={}){
  refreshUser();
  const profile=githubUser?.profile;
  const reply=parent?records.find(n=>n.id===parent):null;
- const name=wall?'照片墙':(board.startsWith('c')?'班级专区 · 2026 届 · ':'回忆话题 · ')+'<span>'+safe(boards[board].name)+'</span>';
+ const name=wall?'照片墙':(boards[board].year?'班级专区 · '+pages[boards[board].year]+' · ':'回忆话题 · ')+'<span>'+safe(boards[board].name)+'</span>';
  popup(reply?'回复回忆':wall?'投稿到照片墙':'写一段回忆',`<form id="editor">
  ${reply?`<blockquote>${safe((document.getElementById('n'+reply.id)?.querySelector(':scope > p')?.textContent||reply.content).slice(0,90)||'一张回忆配图')}</blockquote>`:`<button type="button" class="destination" id="changeBoard">${icon('arrow')}<span>${name}</span><small>更改</small></button>`}
  ${wall?`<button type="button" class="drop" id="add">${icon('photo')}选择或拖入照片<small>JPG、PNG、WebP · 最多 3 张</small></button>`:''}
@@ -609,7 +619,7 @@ function compose(parent,board,state={}){
  field.oninput=()=>$('#counter').textContent=`${field.value.length} / 2000`;
  field.oninput();
  if(!reply)$('#changeBoard').onclick=()=>{
-  if(!busy&&!$('#add').disabled)chooseDestination(wall?'start':board.startsWith('c')?'y2026':'topics',draftState());
+  if(!busy&&!$('#add').disabled)chooseDestination(wall?'start':boards[board].year||'topics',draftState());
  };
  if(!wall)field.focus();
  const paint=()=>{
@@ -740,7 +750,7 @@ document.addEventListener('click',e=>{
    break;
   }
   case 'about':
-   popup(title,`<p>天津市新华中学 2026 届的非官方回忆录。收录同学们共同写下的 18 个话题、食堂专题和 13 个班的文字记录。部分姓名和联系方式已做隐去处理。</p><p>${published?'这是公开阅读版，草稿仅保存在当前浏览器，暂不接收新投稿。':local?'本机体验版，投稿仅保存在本机。':'新留言和回复对访客公开，照片投稿单独交给建模者。'}请只分享自己的故事，替同学保管好隐私。</p><small>由 <a href="https://github.com/Foamfish01" target="_blank" rel="noopener noreferrer">Foamfish01</a> 创建。封面基于 <a href="https://github.com/Foamfish01/Xinhua-Rebuild" target="_blank" rel="noopener noreferrer">Xinhua-Rebuild</a> 的新华楼模型创作，采用 AI 绘制，按 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> 分享。</small>`);
+   popup(title,`<p>天津市新华中学的非官方回忆录。原文档收录了 2026 届同学写下的 18 个话题、食堂专题和 13 个班的文字记录。班级专区现已开放 2026、2027 和 2028 届。部分姓名和联系方式已做隐去处理。</p><p>${published?'这是公开阅读版，草稿仅保存在当前浏览器，暂不接收新投稿。':local?'本机体验版，投稿仅保存在本机。':'新留言和回复对访客公开，照片投稿单独交给建模者。'}请只分享自己的故事，替同学保管好隐私。</p><small>由 <a href="https://github.com/Foamfish01" target="_blank" rel="noopener noreferrer">Foamfish01</a> 创建。封面基于 <a href="https://github.com/Foamfish01/Xinhua-Rebuild" target="_blank" rel="noopener noreferrer">Xinhua-Rebuild</a> 的新华楼模型创作，采用 AI 绘制，按 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> 分享。</small>`);
    break;
   case 'retry':forgetReads();render();break;
   case 'close':modal.close();break;

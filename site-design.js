@@ -10,17 +10,18 @@
   ['.repoLink','repo','GitHub 按钮'],['.credit','credit','页脚署名'],['.credit a','author','维护者链接'],
   ['.settingsLaunch','settings','网页设置'],['footer a.tour','tour','校园漫游'],['.write','write','右上角投稿'],
   ['#musicLaunch','music','音乐入口'],['#book','panel','回忆录面板'],['nav','menu','导航胶囊'],
-  ['.yearFolder','folder','年级文件夹'],['#prefs','prefs','设置面板'],['#modal','dialog','对话框']
+  ['.yearFolder[href="#y2026"]','folder','2026 届文件夹'],
+  ...Object.keys(cohorts).filter(k=>k!=='y2026').map(k=>['.yearFolder[href="#'+k+'"]',digest('folder:'+k),pages[k]+'文件夹']),['#prefs','prefs','设置面板'],['#modal','dialog','对话框']
  ];
  const excluded='#musicRoom,#visitorAccount,.ghAuthor,.useGithub,script,style,svg,blockquote,.entry,.print,.viewer,figure,.upload,.thumbs,.error,.privacyText,.check,.progress,[role=status],#toast,#counter,#lens,#songStatus,#sizeValue,#prefsStatus,#shareStatus,#submitted,#uploads,#light,#view,option,output,time';
  const publishedImages=[['cover','#view img'],['logo','#logo img']].map(([k,sel])=>[k,$(sel),$(sel).getAttribute('src')]);
  const originals=new WeakMap(),styles=new WeakMap(),links=new WeakMap();
  let state={theme:{},elements:{}},items=new Map(),scheduled=false,selection='',picking=false,onPick,onChange;
- const digest=value=>{
+ function digest(value){
   let n=2166136261;
   for(const ch of value)n=Math.imul(n^ch.codePointAt(0),16777619);
   return 'label.'+(n>>>0).toString(36);
- };
+ }
  function styleNode(el,v){
   if(!styles.has(el)&&!v)return;
   const rules={color:v?.color,backgroundColor:v?.background,fontSize:v?.size&&v.size+'px',
@@ -81,7 +82,8 @@
    const text=node?originals.get(node).trim():el.getAttribute('aria-label')||'';
    if(!preset&&(!text||text.length>500||/^\d+([ /个条]|$)/.test(text)&&!el.matches('.row b,.folderFace strong')))continue;
    const label=preset?.[1]||(placeholder?'输入提示 · ':'')+text.slice(0,36);
-   const key=preset?.[0]||digest((placeholder?'placeholder:':'')+text);
+   const room=el.matches('.row b')?boards[el.closest('.row').hash.slice(1)]:null;
+   const key=preset?.[0]||digest((room?.year&&room.year!=='y2026'?room.year+':':'')+(placeholder?'placeholder:':'')+text);
    add(el,key,label,node,placeholder);
   }
   // Archive entries have permanent negative IDs. Never put live submissions in site settings.
@@ -114,7 +116,7 @@
   });
   for(const row of $$('.directory .row')){
    const b=boards[row.hash.slice(1)];
-   if(b)row.dataset.key=row.hash.slice(2)+' '+row.textContent+' '+b.name+' '+b.hint;
+   if(b)row.dataset.key=b.year?row.querySelector('b').textContent+' '+b.name:row.hash.slice(2)+' '+row.textContent+' '+b.name+' '+b.hint;
   }
   const brand=state.elements.brand?.text||($('.headline h1').textContent.trim()||title);
   const heading=book.querySelector('h2')?.textContent||pages[route];
@@ -174,7 +176,7 @@
     items.get(key)?.el.setAttribute('data-selected','');
    },
    pick(value){picking=value;root.toggleAttribute('data-picking',value)},
-   pages:[...Object.entries(pages),...Object.entries(boards).map(([k,b])=>[k,b.name])]
+   pages:[...Object.entries(pages),...Object.entries(boards).map(([k,b])=>[k,boardTitle(b)])]
   };
  }else{
   // Persist only the time that the server confirmed the default theme.

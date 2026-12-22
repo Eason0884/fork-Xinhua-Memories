@@ -1,0 +1,20 @@
+[Unit]
+Description=Project99 web and API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=project99
+WorkingDirectory=/opt/project99
+EnvironmentFile=/etc/project99.env
+ExecStart=/usr/bin/node deploy/server.mjs
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

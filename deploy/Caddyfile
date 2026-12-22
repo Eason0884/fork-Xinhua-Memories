@@ -1,0 +1,9 @@
+www.xinhua-rev.cn {
+ redir https://xinhua-rev.cn{uri} 308
+}
+xinhua-rev.cn {
+ encode zstd gzip
+ reverse_proxy 127.0.0.1:3099 {
+  header_up X-Project99-Client {remote_host}
+ }
+}

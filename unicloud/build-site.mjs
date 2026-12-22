@@ -3,6 +3,7 @@ import {join,resolve} from 'node:path';
 import sharp from 'sharp';
 const [dest,endpoint]=process.argv.slice(2);
 if(!dest||!/^https:\/\/[a-z0-9-]+\.dev-hz\.cloudbasefunction\.cn\/p99-live-[a-f0-9]+$/.test(endpoint))throw Error('Invalid output or endpoint');
+const client='network-'+endpoint.split('-').at(-1)+'.js';
 const out=resolve(dest);
 await mkdir(out);
 const read=name=>readFile(name,'utf8');
@@ -13,7 +14,7 @@ function replace(src,a,b){
 }
 const policy='<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; connect-src '+new URL(endpoint).origin+'; img-src \'self\' data: blob: https://avatars.githubusercontent.com; media-src \'self\' blob:; style-src \'self\' \'unsafe-inline\'; object-src \'none\'; base-uri \'none\'; form-action https://github.com">';
 for(const file of ['index.html','book.css','studio/studio.html','studio/studio.css']){
- let text=(await read(file)).replaceAll('summer.png','summer.webp').replace('<head>','<head>'+policy);
+ let text=(await read(file)).replace('network.js',client).replaceAll('summer.png','summer.webp').replace('<head>','<head>'+policy);
  if(file==='index.html')text=replace(text,'data-edition="archive"','data-edition="live"');
  if(file.startsWith('studio/')){
   text=text.replaceAll('url(/','url(./').replaceAll("url('/","url('./").replaceAll('href="/#','href="./index.html#').replaceAll('href="/"','href="./index.html"').replaceAll('href="/','href="./').replaceAll('src="/','src="./');
@@ -40,7 +41,9 @@ studio=replace(studio,"$('download').href=photoUrl(item.id)+'&download=1';","$('
 await write('studio.js',studio);
 await write('site-editor.js',await read('studio/site-editor.js'));
 await write('site-design.js',await read('site-design.js'));
-await write('network.js',replace(await read('unicloud/browser.js'),'__CLOUD_ENDPOINT__',JSON.stringify(endpoint)));
+const network=replace(await read('unicloud/browser.js'),'__CLOUD_ENDPOINT__',JSON.stringify(endpoint));
+await write(client,network);
+await write('network.js',network); // Earlier HTML may still be cached.
 await write('summer.webp',await sharp('summer.png').webp({quality:76}).toBuffer());
 await write('settings.js',replace(await read('settings.js'),"const url='https://xinhua-rev.cn/'+hash;","const url=new URL('./index.html'+hash,location.href).href;"));
 await mkdir(join(out,'studio'));

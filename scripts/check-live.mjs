@@ -5,6 +5,7 @@ import {setTimeout as pause} from 'node:timers/promises';
 
 const {site,endpoint}=JSON.parse(await readFile(new URL('../unicloud/site.json',import.meta.url),'utf8'));
 const origin=new URL(site).origin;
+const client='network-'+endpoint.split('-').at(-1)+'.js';
 
 function check(name,url,validate,path){
  const start=Date.now();
@@ -39,9 +40,10 @@ function check(name,url,validate,path){
 }
 async function round(){
  const results=await Promise.all([
-  check('首页',site+'index.html',body=>body.includes('Project99')&&body.includes('data-edition="live"')),
-  check('管理页',site+'studio.html',body=>body.includes('id="login"')),
-  check('网页接口配置',site+'network.js',body=>body.includes(endpoint)),
+  check('首页',site+'index.html',body=>body.includes(client)&&body.includes('Project99')&&body.includes('data-edition="live"')),
+  check('管理页',site+'studio.html',body=>body.includes(client)&&body.includes('id="login"')),
+  check('网页接口配置',site+client,body=>body.includes(endpoint)),
+  check('网站编辑配置',endpoint,body=>!!JSON.parse(body).elements,'/api/book?path=design'),
   check('分区计数',endpoint,body=>Number.isInteger(JSON.parse(body).t1),'/api/book?path=counts'),
   check('后台健康检查',endpoint,body=>JSON.parse(body).ok===true,'/api/studio?op=health')
  ]);

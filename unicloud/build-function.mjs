@@ -6,7 +6,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 if(!process.argv[2])throw Error('Specify target cloud function folder');
 const out=resolve(process.argv[2]);
 const pkg=JSON.parse(await readFile(join(out,'package.json'),'utf8'));
-if(pkg.name!=='p99-live')throw Error('Unexpected function');
+if(!/^p99-live(?:-[0-9]{4,14})?$/.test(pkg.name))throw Error('Unexpected function');
 const result=await build({
  absWorkingDir:root,entryPoints:['unicloud/function.mjs'],bundle:true,platform:'node',format:'cjs',
  target:'node18',write:false,external:['./runtime.json','./auth.json'],

@@ -4,6 +4,7 @@
 
 | 网页版本 | 变更 | GitHub 备份 |
 | --- | --- | --- |
+| 1.1.2 | [修复默认域名打开旧页面](2026-12-23-web-entry.md) | [web-v1.1.2](https://github.com/Foamfish01/Xinhua-Memories/releases/tag/web-v1.1.2) |
 | 1.1.1 | [轻量档恢复经典磨砂玻璃](2026-12-23-web-frost.md) | [web-v1.1.1](https://github.com/Foamfish01/Xinhua-Memories/releases/tag/web-v1.1.1) |
 | 1.1.0 | [液态玻璃与宋体界面](2026-12-23-web-glass.md) | [web-v1.1.0](https://github.com/Foamfish01/Xinhua-Memories/releases/tag/web-v1.1.0) |
 | 1.0.0 | 本次改版前的网页，含 2026 至 2028 届班级专区 | [web-v1.0.0](https://github.com/Foamfish01/Xinhua-Memories/releases/tag/web-v1.0.0) |
@@ -15,9 +16,9 @@
 ## 维护者发布流程
 
 1. 修改网页前，核对当前部署的版本、标签和 GitHub 附件。用下方命令下载并校验还原点。若线上存在未归档的变动，先保存对应源码和完整静态产物，创建独立版本并写明备份内容，核对上传成功后再改网页。
-2. 每次变更更新资源版本号。运行 `npm test`、`npm run build`，在隔离环境验证桌面、手机触控、键盘及减少动效。用 `unicloud/build-site.mjs` 和当前公开服务地址生成完整的互动版目录。发布包只接收脚本列出的公开文件。
+2. 每次变更更新资源版本号。首页或后台 HTML 变更时，分别递增 `book.css` 或 `studio.css` 的版本参数，并同步 `vercel.json` 对应的默认跳转目标。运行 `npm test`、`npm run build`，在隔离环境验证桌面、手机触控、键盘及减少动效。用 `unicloud/build-site.mjs` 和当前公开服务地址生成完整的互动版目录。发布包只接收脚本列出的公开文件。
 3. 增加中文更新说明，更新本页和[版本目录](README.md)。按下方示例打包，再用新标签发布与源码提交对应的 GitHub Release。上传 ZIP 和校验文件，注明变化、兼容性、恢复范围和上一版本。网页版本不占用安卓最新版下载标记。
-4. 核对 GitHub 返回的附件摘要和本地 SHA-256，实际下载演练。正式上线先上传资源并验证，再上传 HTML。直连检查普通和压缩响应，以及带版本号的资源。每次恢复前同样保留当前版本，恢复后另记一次变更，勿覆盖历史标签。
+4. 核对 GitHub 返回的附件摘要和本地 SHA-256，实际下载演练。正式上线先上传资源并验证，再上传 HTML。验证带版本的目标页面后发布对应的域名入口。直连检查不带参数的正式域名、跳转目标以及普通和压缩响应。还原跳转规则需要取出目标源码标签下的 `vercel.json` 并发布，静态包不包含跳转配置。每次恢复前同样保留当前版本，恢复后另记一次变更，勿覆盖历史标签。
 
 在仓库根目录使用 PowerShell 7。示例中的路径变量由维护者指定，目标版本号须为新版本。
 

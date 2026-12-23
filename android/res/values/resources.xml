@@ -4,8 +4,10 @@
     <string name="reader">离线回忆录</string>
     <style name="ProjectTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:statusBarColor">#102D45</item>
-        <item name="android:navigationBarColor">#102D45</item>
+        <item name="android:statusBarColor">#D4EDFC</item>
+        <item name="android:navigationBarColor">#B8D7DC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <item name="android:colorAccent">#16877F</item>
         <item name="android:windowBackground">@drawable/launch</item>
     </style>

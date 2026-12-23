@@ -1,6 +1,12 @@
 # Project99 Android
 
-在线版在系统 WebView 中打开 `unicloud/site.json` 指定的 HTTPS 站点。离线阅读版使用 `scripts/build-reader.mjs` 从公开内容构建，放在单独的本地来源下。应用不内置管理后台或云端凭据。
+2.0.0 采用 Android 原生视图和 Canvas 绘制的液态玻璃组件。主界面直接使用 `unicloud/site.json` 中的 uniCloud 接口。安装包只收录公开文档、话题标题、校园图片和音乐等资源，不包含 HTML、网页脚本、管理后台或云端密钥。
+
+[安装与升级提示](../updates/2026-12-23-android-native.md)
+
+- `src/MainActivity.java` 负责导航、编辑器、图片查看、播放器和本机设置。
+- `src/Surface.java` 与 `src/Glass.java` 负责原生控件、胶囊动效和动态背景模糊。
+- `src/Campus.java` 负责云端读写、离线文档、分区标识与图片压缩。
 
 ## 生成签名 APK
 
@@ -12,3 +18,5 @@
 ## 发布检查
 
 用隔离的测试环境验证图片选择、返回、切换分区和分享。断网检查内置的原文档与本地草稿，重新联网后从设置返回互动版。生产站仅做只读检查。
+
+`tests/NativeTest.java` 是 JUnit 4.13.2 与 Robolectric 4.14.1 的原生视图测试。使用 Android 14 SDK 和原生绘图模式，需把构建目录下的 classes 加入测试类路径，并在 Robolectric 的 com/android/tools/test_config.properties 中将 android_resource_apk 指向生成的 APK，android_merged_assets 指向构建目录的 assets，android_merged_manifest 和 android_merged_resources 指向本目录的清单与资源目录。测试在工作目录中输出渲染截图，使用离线分区，不向生产站投稿。

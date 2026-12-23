@@ -1,8 +1,9 @@
 // Node 24, JDK 21, Android SDK platform 34 and build tools 35.0.0. No Gradle download.
 import {spawnSync} from 'node:child_process';
-import {copyFile,cp,mkdir,mkdtemp,readFile,readdir,writeFile} from 'node:fs/promises';
+import {copyFile,mkdir,mkdtemp,readFile,readdir,writeFile} from 'node:fs/promises';
 import {join,resolve,basename,delimiter} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import sharp from 'sharp';
 import {createHash} from 'node:crypto';
 
 const dir=fileURLToPath(new URL('./',import.meta.url)),root=resolve(dir,'..');
@@ -24,24 +25,34 @@ const run=(bin,args,cwd=tmp,signing=false)=>{
 const manifest=join(dir,'AndroidManifest.xml');
 const version=(await readFile(manifest,'utf8')).match(/android:versionName="([0-9.]+)"/)[1];
 const apk=join(out,'Project99-'+version+'.apk');
-const {site}=JSON.parse(await readFile(join(root,'unicloud/site.json'),'utf8'));
-const revision=(await readFile(join(root,'index.html'),'utf8')).match(/app\.js\?v=([a-zA-Z0-9]+)/)[1];
+const {site,endpoint}=JSON.parse(await readFile(join(root,'unicloud/site.json'),'utf8'));
+const revision=version;
 const url=new URL('index.html?v='+revision,site);
 if(url.protocol!=='https:'||!url.hostname.endsWith('.cloudstatic.cn'))throw Error('Unexpected live origin');
-await writeFile(join(tmp,'AppSite.java'),'package io.github.foamfish01.project99;\nfinal class AppSite { static final String LIVE = '+JSON.stringify(url.href)+'; }\n');
-await cp(join(dir,'assets'),join(tmp,'assets'),{recursive:true});
-run(process.execPath,['scripts/build-reader.mjs',join(tmp,'assets','reader')],root);
+await writeFile(join(tmp,'AppSite.java'),'package io.github.foamfish01.project99;\nfinal class AppSite { static final String LIVE = '+JSON.stringify(url.href)+', ORIGIN = '+JSON.stringify(url.origin)+', API = '+JSON.stringify(endpoint)+'; }\n');
+if(!/^https:\/\/[a-z0-9-]+\.dev-hz\.cloudbasefunction\.cn\/p99-live-[a-f0-9]+$/.test(endpoint))throw Error('Invalid cloud endpoint');
+const assets=join(tmp,'assets');
+await mkdir(assets);
+const names=['archive.json','courtyard.mp3','afterbell.mp3','rain.mp3','OFL.txt'];
+for(const name of names)await copyFile(join(root,name),join(assets,name));
+const app=await readFile(join(root,'app.js'),'utf8');
+const catalog=[...app.split('const prompts = [')[1].split('];')[0].matchAll(/\['([^']+)','([^']+)'\]/g)].map(m=>[m[1],m[2]]);
+if(catalog.length!==18)throw Error('Check topic list');
+catalog.push(['食堂最好吃的饭','说说你最想念的那一口。']);
+await writeFile(join(assets,'topics.json'),JSON.stringify(catalog));
+await sharp(join(root,'summer.png')).resize({width:1200,withoutEnlargement:true}).webp({quality:88}).toFile(join(assets,'campus.webp'));
 run(tool('aapt2'),['compile','--dir',join(dir,'res'),'-o','resources.zip']);
 run(tool('aapt2'),['link','-I',platform,'--manifest',manifest,'-o','base.apk','resources.zip']);
 await mkdir(join(tmp,'classes'));
-run('javac',['-encoding','UTF-8','-source','8','-target','8','-bootclasspath',join(tools,'core-lambda-stubs.jar')+delimiter+platform,'-d','classes',join(dir,'src','MainActivity.java'),'AppSite.java']);
+run('javac',['-encoding','UTF-8','-source','8','-target','8','-bootclasspath',join(tools,'core-lambda-stubs.jar')+delimiter+platform,'-d','classes',...(await readdir(join(dir,'src'))).filter(n=>n.endsWith('.java')).map(n=>join(dir,'src',n)),'AppSite.java']);
 const files=(await readdir(join(tmp,'classes'),{recursive:true})).filter(f=>f.endsWith('.class')).map(f=>join('classes',f));
 run('java',['-cp',join(tools,'lib','d8.jar'),'com.android.tools.r8.D8','--release','--min-api','26','--lib',platform,'--output','.',...files]);
 // Adding nested assets with aapt2 -A on Windows can produce backslashes.
-run('jar',['--update','--file','base.apk','classes.dex','assets']);
+run('jar',['--update','--no-compress','--file','base.apk','classes.dex','assets']);
 const entries=spawnSync('jar',['tf','base.apk'],{cwd:tmp,encoding:'utf8'}).stdout.split(/\r?\n/);
-for(const f of await readdir(join(tmp,'assets','reader'))){
- if(!entries.includes('assets/reader/'+f))throw Error('Invalid Android asset path: '+f);
+if(entries.some(n=>/\.(html|js|css)$/.test(n)))throw Error('Unexpected web content');
+for(const f of await readdir(assets)){
+ if(!entries.includes('assets/'+f))throw Error('Invalid Android asset path: '+f);
 }
 run(tool('zipalign'),['-f','4','base.apk','aligned.apk']);
 const sign=['-jar',join(tools,'lib','apksigner.jar')];

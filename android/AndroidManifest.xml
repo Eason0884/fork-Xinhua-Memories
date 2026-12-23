@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.foamfish01.project99" android:versionCode="1" android:versionName="1.0.0">
+    package="io.github.foamfish01.project99" android:versionCode="2" android:versionName="2.0.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="Project99" android:icon="@mipmap/ic_launcher"

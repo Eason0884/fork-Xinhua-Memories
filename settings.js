@@ -5,12 +5,25 @@
  const key='project99.reading.v1';
  const size=byId('readSize'),compact=matchMedia('(max-width:760px)');
  const choices=[...panel.querySelectorAll('[data-density]')];
- let font=null,density='medium';
+ const finishes=[...panel.querySelectorAll('[data-glass]')];
+ const solid=matchMedia('(prefers-reduced-transparency: reduce)');
+ let font=null,density='medium',glass='auto';
  try{
   const stored=JSON.parse(localStorage.getItem(key));
   if(Number.isInteger(stored?.font)&&stored.font>=+size.min&&stored.font<=+size.max)font=stored.font;
   if(choices.some(b=>b.dataset.density===stored?.density))density=stored.density;
+  if(finishes.some(b=>b.dataset.glass===stored?.glass))glass=stored.glass;
  }catch{}
+ function applyGlass(){
+  const surface=glass==='auto'?(solid.matches?'lite':'clear'):glass;
+  if(root.dataset.surface===surface)return;
+  root.dataset.surface=surface;
+  ambient();
+  if(surface==='clear')requestAnimationFrame(()=>{
+   try{installRefraction()}catch{ /* Native blur remains if canvas readback is disabled. */ }
+  });
+ }
+ solid.addEventListener?.('change',applyGlass);
  function apply(save=false){
   const value=font??(compact.matches?15:16);
   root.style.setProperty('--read-size',value+'px');
@@ -20,8 +33,10 @@
   byId('larger').disabled=value>=+size.max;
   byId('sizeValue').value=value+' px';
   for(const b of choices)b.setAttribute('aria-pressed',String(b.dataset.density===density));
+  for(const b of finishes)b.setAttribute('aria-pressed',String(b.dataset.glass===glass));
+  applyGlass();
   if(save){
-   try{localStorage.setItem(key,JSON.stringify({font,density}))}
+   try{localStorage.setItem(key,JSON.stringify({font,density,glass}))}
    catch{byId('prefsStatus').textContent='仅本次打开有效'}
   }
  }
@@ -29,7 +44,8 @@
  byId('smaller').onclick=()=>{size.stepDown();size.oninput()};
  byId('larger').onclick=()=>{size.stepUp();size.oninput()};
  for(const b of choices)b.onclick=()=>{density=b.dataset.density;apply(true)};
- byId('resetReading').onclick=()=>{font=null;density='medium';apply(true)};
+ for(const b of finishes)b.onclick=()=>{glass=b.dataset.glass;apply(true)};
+ byId('resetReading').onclick=()=>{font=null;density='medium';glass='auto';apply(true)};
  compact.addEventListener('change',()=>apply());
  apply();
 
@@ -41,7 +57,7 @@
   trigger.setAttribute('aria-busy','true');
   const link=document.createElement('link');
   link.rel='stylesheet';
-  link.href='./music.css?v=1222i';
+  link.href='./music.css?v=1223a';
   const styles=new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=reject});
   document.head.append(link);
   try{

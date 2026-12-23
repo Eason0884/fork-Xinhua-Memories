@@ -342,7 +342,8 @@ function logLink(item,text,photo){
 function eventCard({ip,region,...item}){
  const card=element('article'),head=element('div','','row');
  const board=item.board;
- const section=board.startsWith('c')?'2026 届 '+board.slice(1)+' 班':board.startsWith('t')?'话题 '+board.slice(1):board==='food'?'食堂专题':'';
+ const room=/^c(?:(\d{4})(\d{2})|(\d{1,2}))$/.exec(board);
+ const section=room?(room[1]||'2026')+' 届 '+Number(room[2]||room[3])+' 班':board.startsWith('t')?'话题 '+board.slice(1):board==='food'?'食堂专题':'';
  const visitor=element('button','匿名 '+item.visitor,'visitor');
  visitor.title='查看这个浏览器的投稿';
  visitor.onclick=()=>{$('logQuery').value=item.visitor;searchLog()};

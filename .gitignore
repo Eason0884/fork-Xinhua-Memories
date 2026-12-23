@@ -24,3 +24,11 @@ uploads/
 *.heic
 *.webp
 !/summer-small.webp
+# Android build and release keys
+/android/build/
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.dpapi

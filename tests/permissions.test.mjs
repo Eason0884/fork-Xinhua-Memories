@@ -135,6 +135,35 @@ assert.equal((await a('photo/'+id)).status,404);
 assert.equal((await a('board/photos')).result.length,0);
 console.log('PASS concurrent insert, reply, random pick, old archive, origin, owner, photos, EXIF, deletion');
 
+{
+const author=visitor(),reader=visitor();
+const initial=(await reader('counts')).result;
+for(const year of [2027,2028])for(let i=1;i<=13;i++){
+ const board='c'+year+String(i).padStart(2,'0');
+ assert.equal(initial[board],0);
+ assert.deepEqual((await reader('board/'+board)).result,[]);
+}
+const created=await author('notes','POST',{board:'c202701',content:'first class'});
+assert.equal(created.status,201);
+const parent=created.result.id;
+for(const board of ['c1','c202702','c202801']){
+ assert.equal((await author('notes','POST',{board,parent,content:'wrong class'})).status,409);
+ assert(!(await reader('board/'+board)).result.some(n=>n.id===parent));
+}
+assert.equal((await author('notes','POST',{board:'c202701',parent,content:'reply'})).status,201);
+assert.equal((await reader('board/c202701')).result[0].replies[0].content,'reply');
+assert.equal((await author('notes','POST',{board:'c202813',content:'last class'})).status,201);
+const after=(await reader('counts')).result;
+assert.deepEqual(after,{...initial,c202701:1,c202813:1});
+for(const board of ['c202601','c202700','c202814','c202901']){
+ assert.equal((await reader('board/'+board)).status,400);
+ assert.equal((await author('notes','POST',{board,content:'invalid'})).status,400);
+}
+assert.equal((await author('notes/'+parent,'DELETE')).status,200);
+assert.deepEqual((await reader('board/c202701')).result,[]);
+console.log('PASS cohort class isolation, counts, replies, invalid rooms and withdrawal');
+}
+
 const offline=handle({async read(){throw Error('simulated outage')}},'test');
 async function unavailable(path){
  const headers={};let data;

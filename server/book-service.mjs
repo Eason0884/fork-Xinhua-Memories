@@ -6,6 +6,11 @@ import sharp from 'sharp';
 import {attachAddress} from './activity.mjs';
 
 const original=JSON.parse(readFileSync('archive.json','utf8'));
+// The KDocs archive stays unchanged. Each new class starts its own empty thread.
+const sections={...original};
+for(const year of [2027,2028]){
+ for(let n=1;n<=13;n++)sections['c'+year+String(n).padStart(2,'0')]=[];
+}
 const key=()=>randomBytes(6).readUIntBE(0,6)+1;
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const locationOnly='photos';
@@ -85,7 +90,7 @@ async function prepare(item,privateMode){
 }
 function validate(input){
  const board=input?.board,priv=board===locationOnly;
- requireValue(typeof board==='string'&&(Object.hasOwn(original,board)||priv||board==='wall'));
+ requireValue(typeof board==='string'&&(Object.hasOwn(sections,board)||priv||board==='wall'));
  const files=input.photos??[],parent=input.parent??null;
  requireValue(Array.isArray(files)&&files.length<=(priv?6:3));
  requireValue(!priv||(input.permission===true&&files.length>0),'请授权照片仅供建模使用。');
@@ -105,7 +110,7 @@ function approve(data,n,bucket){
  const rate=data.rates[bucket]??={start:now,n:0};
  requireValue(++rate.n<=24,'提交较多，请过几分钟再试。',429);
  if(n.parent){
-  const rows=n.parent<0?original[n.board]:data.notes;
+  const rows=n.parent<0?sections[n.board]:data.notes;
   requireValue(rows.some(r=>r.id===n.parent&&!r.parent&&(n.parent<0||n.board===r.board)),'原留言已撤回。',409);
  }
  const recent=data.notes.filter(r=>now-Date.parse(r.stamp)<60000&&r.owner===n.owner);
@@ -202,7 +207,7 @@ export function handle(db,secret,studioKey,visitors){
    try{({notes}=await db.read())}
    catch(error){
     // Public archival sections remain readable. Never treat unavailable photos as empty.
-    if(path!=='counts'&&!isRandomPath(path)&&!(path.startsWith('board/')&&Object.hasOwn(original,path.slice(6))))throw error;
+    if(path!=='counts'&&!isRandomPath(path)&&!(path.startsWith('board/')&&Object.hasOwn(sections,path.slice(6))))throw error;
     console.error('Archive fallback',error?.code||'cloud');
     res.setHeader('X-Project99-Archive','1');
     notes=[];
@@ -214,13 +219,13 @@ export function handle(db,secret,studioKey,visitors){
     return send(memory);
    }
    if(path==='counts'){
-    const counts=Object.fromEntries(Object.entries(original).map(([b,items])=>[b,items.length]));
+    const counts=Object.fromEntries(Object.entries(sections).map(([b,items])=>[b,items.length]));
     for(const n of notes)if(!n.parent&&Object.hasOwn(counts,n.board))counts[n.board]++;
     return send(counts);
    }
    if(path.startsWith('board/')){
     const b=path.slice(6);
-    requireValue(b===locationOnly||b==='wall'||Object.hasOwn(original,b));
+    requireValue(b===locationOnly||b==='wall'||Object.hasOwn(sections,b));
     return send(present(notes,b,user.owner));
    }
    if(/^photo\/[1-9]\d{0,14}$/.test(path)){

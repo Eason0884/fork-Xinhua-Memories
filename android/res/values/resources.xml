@@ -1,0 +1,14 @@
+<resources>
+    <string name="classes">班级专区</string>
+    <string name="wall">照片墙</string>
+    <string name="reader">离线回忆录</string>
+    <style name="ProjectTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:statusBarColor">#D4EDFC</item>
+        <item name="android:navigationBarColor">#B8D7DC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#16877F</item>
+        <item name="android:windowBackground">@drawable/launch</item>
+    </style>
+</resources>

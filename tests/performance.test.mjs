@@ -93,3 +93,33 @@ console.log('PASS cover budget, deduplicated reads, expiry, privacy exclusions a
  }
  console.log('PASS bounded, reusable glass maps, neutral centres and light mode');
 }
+
+// The range previews every step without a storage write on each input event.
+{
+ const settings=await readFile('settings.js','utf8');
+ const defaultValue=html.match(/id="rimStrength"[^>]*value="(\d+)"/)?.[1];
+ assert.equal(defaultValue,'30');
+ for(const initial of [undefined,-1,101,'50',0,22,100]){
+  const vars={},writes=[],controls={rimStrength:{defaultValue,setAttribute(){}},readSize:{min:13,max:23}};
+  const byId=id=>controls[id]??={};
+  const options=(name,list)=>list.map(value=>({dataset:{[name]:value},setAttribute(){}}));
+  controls.preferences={querySelectorAll:selector=>selector==='[data-glass]'?options('glass',['auto','clear','lite']):options('density',['tight','medium','loose'])};
+  const previous={font:18,density:'tight',glass:'lite',rim:initial};
+  const document={getElementById:byId,documentElement:{dataset:{},style:{setProperty:(k,v)=>vars[k]=v}}};
+  runInNewContext(settings.slice(0,settings.indexOf(' let opening=false'))+'})();',{
+   document,matchMedia:()=>({matches:true,addEventListener(){}}),ambient(){},
+   localStorage:{getItem:()=>JSON.stringify(previous),setItem:(key,val)=>writes.push(JSON.parse(val))}
+  });
+  assert.equal(controls.rimValue.value,([0,22,100].includes(initial)?initial:30)+'%');
+  controls.rimStrength.valueAsNumber=44;
+  controls.rimStrength.oninput();
+  assert.equal(vars['--rim-strength'],'0.44');
+  assert.equal(controls.rimValue.value,'44%');
+  assert.equal(writes.length,0);
+  controls.rimStrength.onchange();
+  assert.deepEqual(writes,[{...previous,rim:44}]);
+  controls.resetReading.onclick();
+  assert.equal(writes.at(-1).rim,30);
+ }
+ console.log('PASS rim preview, validation, storage, old settings and reset');
+}

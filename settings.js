@@ -7,12 +7,15 @@
  const choices=[...panel.querySelectorAll('[data-density]')];
  const finishes=[...panel.querySelectorAll('[data-glass]')];
  const solid=matchMedia('(prefers-reduced-transparency: reduce)');
- let font=null,density='medium',glass='auto';
+ const rimControl=byId('rimStrength'),rimValue=byId('rimValue');
+ const defaultRim=Number(rimControl?.defaultValue??30);
+ let font=null,density='medium',glass='auto',rim=defaultRim;
  try{
   const stored=JSON.parse(localStorage.getItem(key));
   if(Number.isInteger(stored?.font)&&stored.font>=+size.min&&stored.font<=+size.max)font=stored.font;
   if(choices.some(b=>b.dataset.density===stored?.density))density=stored.density;
   if(finishes.some(b=>b.dataset.glass===stored?.glass))glass=stored.glass;
+  if(Number.isInteger(stored?.rim)&&stored.rim>=0&&stored.rim<=100)rim=stored.rim;
  }catch{}
  function applyGlass(){
   const surface=glass==='auto'?(solid.matches?'lite':'clear'):glass;
@@ -24,6 +27,17 @@
   });
  }
  solid.addEventListener?.('change',applyGlass);
+ function paintRim(){
+  if(!rimControl)return; // Earlier cached HTML has no rim control.
+  root.style.setProperty('--rim-strength',String(rim/100));
+  rimControl.value=rim;
+  rimControl.setAttribute('aria-valuetext',rim+'%');
+  rimValue.value=rim+'%';
+ }
+ function persist(){
+  try{localStorage.setItem(key,JSON.stringify({font,density,glass,rim}))}
+  catch{byId('prefsStatus').textContent='仅本次打开有效'}
+ }
  function apply(save=false){
   const value=font??(compact.matches?15:16);
   root.style.setProperty('--read-size',value+'px');
@@ -35,17 +49,20 @@
   for(const b of choices)b.setAttribute('aria-pressed',String(b.dataset.density===density));
   for(const b of finishes)b.setAttribute('aria-pressed',String(b.dataset.glass===glass));
   applyGlass();
-  if(save){
-   try{localStorage.setItem(key,JSON.stringify({font,density,glass}))}
-   catch{byId('prefsStatus').textContent='仅本次打开有效'}
-  }
+  paintRim();
+  if(save)persist();
+ }
+ if(rimControl){
+  // Update the CSS immediately, but only write to local storage on commit.
+  rimControl.oninput=()=>{rim=rimControl.valueAsNumber;paintRim()};
+  rimControl.onchange=()=>{rimControl.oninput();persist()};
  }
  size.oninput=()=>{font=+size.value;apply(true)};
  byId('smaller').onclick=()=>{size.stepDown();size.oninput()};
  byId('larger').onclick=()=>{size.stepUp();size.oninput()};
  for(const b of choices)b.onclick=()=>{density=b.dataset.density;apply(true)};
  for(const b of finishes)b.onclick=()=>{glass=b.dataset.glass;apply(true)};
- byId('resetReading').onclick=()=>{font=null;density='medium';glass='auto';apply(true)};
+ byId('resetReading').onclick=()=>{font=null;density='medium';glass='auto';rim=defaultRim;apply(true)};
  compact.addEventListener('change',()=>apply());
  apply();
 

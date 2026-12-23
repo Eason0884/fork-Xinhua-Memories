@@ -1,5 +1,5 @@
 @font-face{font-family:CampusCover;src:url(./cover.woff2?v=1223a) format('woff2');font-weight:500;font-display:swap}
-@font-face{font-family:Campus;src:url(./serif.woff2?v=1223a) format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:Campus;src:url(./serif.woff2?v=1223c) format('woff2');font-weight:500;font-display:swap}
 :root{--song:Georgia,"Times New Roman",CampusCover,Campus,"Noto Serif SC","Songti SC",SimSun,serif;--ink:#17354a;--teal:#20675e;--muted:#536d77;--line:#22465622;--edge:clamp(32px,5.3vw,120px);--ease:cubic-bezier(.19,.85,.23,1);--spring:cubic-bezier(.18,.9,.28,1.12)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -25,10 +25,22 @@ header{top:clamp(24px,4.6vh,68px);z-index:3;height:54px}
 #logo{font:650 20px var(--song);letter-spacing:.09em;gap:10px;text-shadow:0 2px 10px #06244288}
 #logo img{width:42px;transition:transform .5s var(--spring)}
 #logo:hover img{transform:translate(4px,-4px) rotate(-7deg)}
+/* The slider controls stroke opacity. Limit the secondary highlights so
+   a brighter edge does not wash out the centre of the glass. */
+:root{
+ --rim-strength:.3;
+ --rim-light:min(var(--rim-strength),.49);
+ --rim-stroke:rgb(238 255 255 / var(--rim-strength));
+ --rim-top:rgb(255 255 255 / calc(var(--rim-light)*1.5));
+ --rim-bottom:rgb(187 226 255 / calc(var(--rim-light)*.72));
+ --rim-soft:rgb(255 255 255 / calc(var(--rim-light)*.5))
+}
 .glass{
  --lens-map:var(--glass-pill,blur(9px));
- --relief:inset 0 1px 1px #ffffffbd,inset 0 -2px 3px #bbe2ff57,inset 2px 0 5px #f5fdff38,inset -2px 0 5px #d0f6ff35,inset 0 0 10px #fff2;
- position:relative;isolation:isolate;border-radius:60px;border:1px solid #eeffff7d;
+ --relief:inset 0 1px 1px var(--rim-top),inset 0 -1px 2px var(--rim-bottom),
+  inset 1px 0 4px var(--rim-soft),inset -1px 0 4px rgb(208 246 255 / calc(var(--rim-light)*.43)),
+  inset 0 0 8px rgb(255 255 255 / calc(var(--rim-light)*.28));
+ position:relative;isolation:isolate;border-radius:60px;border:1px solid var(--rim-stroke);
  background:linear-gradient(155deg,#ffffff42,#f8ffff0a 46%,#c6edff14 76%,#faffff33),#09274382;
  box-shadow:var(--relief),0 5px 16px #041a3233,0 1px 3px #001b3526;
  -webkit-backdrop-filter:blur(11px) saturate(145%);
@@ -41,7 +53,7 @@ nav.glass{--lens-map:var(--glass-rail,blur(10px))}
 /* Thin specular arcs follow the curved rim without covering the lettering. */
 @supports (mask-composite:exclude){
  .glass:before,.folderFace:before{
-  content:"";position:absolute;pointer-events:none;inset:-1px;padding:1.35px;border-radius:inherit;
+  content:"";position:absolute;pointer-events:none;inset:-1px;padding:1px;opacity:calc(var(--rim-light)*1.91);border-radius:inherit;
   background:linear-gradient(132deg,#fff7,#fff 13%,transparent 36%,#ffffff30 59%,#f5ffffe0 84%,#fff2);
   mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude
  }
@@ -63,8 +75,8 @@ nav a:active{transform:none}
 nav.dragging,nav.dragging a{cursor:grabbing}
 nav.dragging a:hover{background:transparent}
 nav.dragging #lens,nav.dragging #lens span{transition:none}
-#lens:before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1px 2px white,inset 0 -2px 3px #61a3b433,inset 0 0 0 1px #fffd;background:radial-gradient(36px 16px at var(--glint,28%) 0%,white,transparent)}
-nav.dragging #lens{background:linear-gradient(160deg,#fff,#f7fffeed 60%,#c6edffed);box-shadow:inset 1px 1px 2px white,0 4px 14px #091d3245,0 0 0 2px #ffffff5e}
+#lens:before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1px 2px rgb(255 255 255 / calc(var(--rim-light)*2.58)),inset 0 -2px 3px #61a3b433,inset 0 0 0 1px rgb(255 255 255 / calc(var(--rim-light)*1.28));background:radial-gradient(36px 16px at var(--glint,28%) 0%,white,transparent)}
+nav.dragging #lens{background:linear-gradient(160deg,#fff,#f7fffeed 60%,#c6edffed);box-shadow:inset 1px 1px 2px var(--rim-top),0 4px 14px #091d3245,0 0 0 1px var(--rim-stroke)}
 @media(forced-colors:active){#lens{display:none}nav a[aria-current]{text-decoration:underline}}
 .write,.tour,.enter{letter-spacing:.08em}
 .write{padding:0 23px;height:47px;background-color:#0c325495;font-size:14px}
@@ -283,19 +295,19 @@ h1{font:400 clamp(76px,min(8.7vw,15vh),166px)/1.12 Georgia,"Times New Roman",ser
 h1 span{font:inherit;margin:0}
 .address{margin-top:28px;font:500 clamp(19px,1.8vw,30px)/1.6 var(--song);letter-spacing:.16em;text-shadow:0 2px 14px #082c48}
 .enter{margin-top:clamp(28px,5vh,60px)}
-#book:has(.years){display:flex;flex-direction:column;justify-content:center;min-height:clamp(360px,55vh,560px);padding-inline:clamp(32px,5vw,68px);border-color:#ffffff73;color:white;backdrop-filter:blur(15px) saturate(135%)}
+#book:has(.years){display:flex;flex-direction:column;justify-content:center;min-height:clamp(360px,55vh,560px);padding-inline:clamp(32px,5vw,68px);border-color:var(--rim-stroke);color:white;backdrop-filter:blur(15px) saturate(135%)}
 #book:has(.years) h2{margin-bottom:0}
 #book:has(.years) .sub{align-self:start;color:#e6f8ff}
 .years{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));place-items:center;gap:clamp(18px,3vw,42px);margin:clamp(48px,6vw,76px) 0 16px}
 .yearFolder:nth-child(2) .folderFace{background:linear-gradient(125deg,#cdeaff66,#3265a6bc 55%,#38578ca6)}
 .yearFolder:nth-child(3) .folderFace{background:linear-gradient(125deg,#e3dbff66,#635294b8 55%,#554786b0)}
-.yearFolder{position:relative;width:min(100%,310px);aspect-ratio:1.4;isolation:isolate;color:white;align-items:end;border-radius:22px;background:linear-gradient(140deg,#c9fffb80,#69c1c152 70%);box-shadow:inset 1px 1px 1px #fff9,0 17px 35px #082c4c4d}
-.yearFolder:before{content:"";position:absolute;left:0;top:-9%;height:18%;width:43%;border-radius:18px 18px 0 0;background:linear-gradient(150deg,#cef9fbc4,#83d7e4ac);box-shadow:inset 1px 1px 1px #fff8;transform:skewX(23deg);transform-origin:0 100%;margin-left:3%}
+.yearFolder{position:relative;width:min(100%,310px);aspect-ratio:1.4;isolation:isolate;color:white;align-items:end;border-radius:22px;background:linear-gradient(140deg,#c9fffb80,#69c1c152 70%);box-shadow:inset 1px 1px 1px rgb(255 255 255 / calc(var(--rim-light)*1.28)),0 17px 35px #082c4c4d}
+.yearFolder:before{content:"";position:absolute;left:0;top:-9%;height:18%;width:43%;border-radius:18px 18px 0 0;background:linear-gradient(150deg,#cef9fbc4,#83d7e4ac);box-shadow:inset 1px 1px 1px rgb(255 255 255 / calc(var(--rim-light)*1.14));transform:skewX(23deg);transform-origin:0 100%;margin-left:3%}
 .folio{position:absolute;inset:5% 9% 15%}
 .folio i{position:absolute;inset:0;border-radius:12px;background:#f5f8ed;border:5px solid #fafdff;transform:rotate(-7deg);transition:transform .52s var(--spring);box-shadow:0 4px 16px #0a3f5929}
 .folio i:nth-child(2){background:#ffdf99;transform:rotate(7deg)}
 .folio i:last-child{background:55% 50%/cover url(./summer-small.webp);transform:rotate(-2deg)}
-.folderFace{display:flex;flex-direction:column;justify-content:end;padding:8%;width:100%;height:70%;border-radius:18px 18px 22px 22px;border:1px solid #ffffff9e;background:linear-gradient(125deg,#c1fff957,#147484ad 50%,#15768699);text-shadow:0 2px 8px #092d54aa}
+.folderFace{display:flex;flex-direction:column;justify-content:end;padding:8%;width:100%;height:70%;border-radius:18px 18px 22px 22px;border:1px solid rgb(255 255 255 / calc(var(--rim-strength)*1.25));background:linear-gradient(125deg,#c1fff957,#147484ad 50%,#15768699);text-shadow:0 2px 8px #092d54aa}
 .folderFace strong{font:500 clamp(23px,2.7vw,32px)/1.4 var(--song)}
 .folderFace span{display:flex;align-items:center;justify-content:space-between;font-size:14px}
 .yearFolder:is(:hover,:focus-visible) i:first-child{transform:translate(-3%,-9%) rotate(-11deg)}
@@ -388,7 +400,11 @@ h1 span{font:inherit;margin:0}
 .fontRow label{margin-right:6px}
 .fontRow .round{width:34px;height:34px;font:600 14px var(--song)}
 .fontRow .round:disabled{cursor:default;opacity:.38}
-#readSize{border:0;background:transparent;accent-color:var(--teal);flex:1;min-width:30px;padding:0;cursor:pointer;height:34px;margin:0}
+#readSize,#rimStrength{border:0;background:transparent;accent-color:var(--teal);flex:1;min-width:30px;padding:0;cursor:pointer;height:34px;margin:0}
+.rimRow{margin-bottom:5px}
+.rimSample{display:grid;place-items:center;width:82px;height:44px;flex:none;border-radius:14px;background:linear-gradient(105deg,#05283b8a,#145b6d44),#245964 url(./summer-small.webp) 53% 55%/cover}
+#rimValue{display:grid;place-items:center;width:66px;height:30px;background-color:#0b294874;color:white;font-size:14px;font-variant-numeric:tabular-nums;line-height:1}
+@media(forced-colors:active){#rimValue{background:Canvas;color:CanvasText;border-color:CanvasText}}
 #sizeValue{font-variant-numeric:tabular-nums;color:var(--teal);font-size:13px;min-width:38px;text-align:right}
 .density{border-radius:28px;background:#133f4a10;box-shadow:inset 0 1px 2px #17425013;padding:4px}
 .density button{min-height:34px;padding:0 19px;border-radius:22px;font-size:14px;font-weight:500;color:var(--muted)}
@@ -480,7 +496,7 @@ button.bubble svg{width:21px;height:21px}
 .viewerBar span{font:500 14px/1.4 var(--song);font-variant-numeric:tabular-nums;letter-spacing:.055em;min-width:72px;text-align:center}
 .viewer p{text-align:center;max-height:9dvh;overflow:auto;font-size:14px;color:#edf7fc}
 @media(hover:hover){
- button.bubble:hover{background-color:#7dacc251;transform:translateY(-2px);box-shadow:inset 0 1px 2px #ffffffab,0 6px 20px #071e3852}
+ button.bubble:hover{background-color:#7dacc251;transform:translateY(-2px);box-shadow:inset 0 1px 2px var(--rim-top),0 6px 20px #071e3852}
  button.bubble:active{transform:scale(.94)}
 }
 @media(max-width:600px){
@@ -501,7 +517,7 @@ button.bubble svg{width:21px;height:21px}
 .musicLink{width:100%;justify-content:flex-start;border-top:1px solid var(--line);padding:16px 0;color:var(--teal);margin-bottom:5px}
 .musicLink svg:last-child{margin-left:auto;width:16px}
 #musicLaunch[aria-busy=true]{opacity:.66}
-.playing #musicLaunch,.playing #nowPlaying{color:#fff5cd;background-color:#20675e8c;box-shadow:0 0 0 3px #c4fff32e,inset 0 1px 2px white}
+.playing #musicLaunch,.playing #nowPlaying{color:#fff5cd;background-color:#20675e8c;box-shadow:0 0 0 2px var(--rim-soft),inset 0 1px 2px var(--rim-top)}
 
 /* Frosted reading surfaces keep a high, even contrast over the campus. */
 #book,dialog:not(.zoom),#preferences{
@@ -511,12 +527,12 @@ button.bubble svg{width:21px;height:21px}
 }
 #book:has(.years){
  background:linear-gradient(128deg,#0d344ee0,#16465c90 56%,#43708d42);
- box-shadow:inset 1px 1px 2px #ffffff9e,inset -1px -1px 3px #ffffff57,0 18px 58px #04203c38
+ box-shadow:inset 1px 1px 2px rgb(255 255 255 / calc(var(--rim-light)*1.28)),inset -1px -1px 3px rgb(255 255 255 / calc(var(--rim-light)*0.64)),0 18px 58px #04203c38
 }
 .folderFace{
  position:relative;isolation:isolate;transform-origin:center bottom;
  transition:transform .45s var(--spring),box-shadow .34s;
- box-shadow:inset 0 2px 3px #fffa,inset 0 -2px 4px #cbf6ff5c,0 -5px 20px #1238572e;
+ box-shadow:inset 0 1px 2px var(--rim-top),inset 0 -1px 3px var(--rim-bottom),0 -5px 20px #1238572e;
  -webkit-backdrop-filter:blur(9px) saturate(145%);backdrop-filter:blur(9px) saturate(145%)
 }
 .folderFace:after{background:radial-gradient(140px 90px at var(--x,25%) var(--y,10%),#ffffff57,transparent)}
@@ -585,8 +601,8 @@ dialog[open]::backdrop{animation:waiting .22s ease-out}
    the clear mode's displacement maps, moving scenery or floating lights. */
 [data-surface=lite] .glass{
  background-image:linear-gradient(135deg,#ffffff36,#e2efff0d 53%,#c5ecff22),none;
- border-color:#f6fcff69;text-shadow:0 1px 6px #12345066;
- box-shadow:inset 1px 1px 1px #ffffff70,inset -1px -1px 2px #e8fdff52,inset 0 0 9px #deefff1f,0 6px 20px -5px #05173144;
+ text-shadow:0 1px 6px #12345066;
+ box-shadow:inset 1px 1px 1px var(--rim-top),inset -1px -1px 2px var(--rim-stroke),inset 0 0 9px rgb(222 239 255 / calc(var(--rim-light)*.4)),0 6px 20px -5px #05173144;
  -webkit-backdrop-filter:blur(17px) saturate(155%);backdrop-filter:blur(17px) saturate(155%)
 }
 [data-surface=lite] #visitorAccount{background-color:#0e2f4940}
@@ -604,15 +620,15 @@ dialog[open]::backdrop{animation:waiting .22s ease-out}
 [data-surface=lite] dialog#preferences{background:linear-gradient(134deg,#f6fcffed,#edfaf5eb 68%,#def1f3ec)}
 [data-surface=lite] #book:has(.years){
  background:linear-gradient(115deg,#092c4bd9,#164f6070 65%,#ffffff21);
- box-shadow:inset 1px 1px 1px #fff7,0 22px 70px #021f362e;
+ box-shadow:inset 1px 1px 1px var(--rim-top),0 22px 70px #021f362e;
  -webkit-backdrop-filter:blur(20px) saturate(135%);backdrop-filter:blur(20px) saturate(135%)
 }
 [data-surface=lite] .folderFace{
- box-shadow:inset 1px 1px 2px #fff8,0 -6px 24px #2a536627;
+ box-shadow:inset 1px 1px 2px var(--rim-top),0 -6px 24px #2a536627;
  -webkit-backdrop-filter:blur(15px) saturate(130%);backdrop-filter:blur(15px) saturate(130%)
 }
 @media(hover:hover){
- [data-surface=lite] .glass:is(.enter,.write,.circle,.tour):hover{box-shadow:0 10px 25px #0c324335,inset 0 1px 1px #ffffff80}
+ [data-surface=lite] .glass:is(.enter,.write,.circle,.tour):hover{box-shadow:0 10px 25px #0c324335,inset 0 1px 1px var(--rim-top)}
 }
 @media(forced-colors:active){
  .glass,#book,dialog:not(.zoom),#preferences,.folderFace{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}

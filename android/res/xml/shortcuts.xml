@@ -1,0 +1,11 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="classes" android:shortcutShortLabel="@string/classes" android:icon="@mipmap/ic_launcher">
+        <intent android:action="io.github.foamfish01.project99.classes" android:targetPackage="io.github.foamfish01.project99" android:targetClass="io.github.foamfish01.project99.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="wall" android:shortcutShortLabel="@string/wall" android:icon="@mipmap/ic_launcher">
+        <intent android:action="io.github.foamfish01.project99.wall" android:targetPackage="io.github.foamfish01.project99" android:targetClass="io.github.foamfish01.project99.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="reader" android:shortcutShortLabel="@string/reader" android:icon="@mipmap/ic_launcher">
+        <intent android:action="io.github.foamfish01.project99.reader" android:targetPackage="io.github.foamfish01.project99" android:targetClass="io.github.foamfish01.project99.MainActivity" />
+    </shortcut>
+</shortcuts>

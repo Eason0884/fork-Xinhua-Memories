@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {build} from '../scripts/build.mjs';
+import {entryVersion} from '../scripts/web-entry.mjs';
 
 for(const name of ['network.js','api/standby.mjs','app.js','settings.js','studio/studio.js','studio/quotas.js','site-design.js','studio/site-editor.js','studio/music-admin.js','studio/wall-admin.js','music.js','api/book.mjs','api/studio.mjs']){
  execFileSync(process.execPath,['--check',name]);
@@ -16,6 +17,27 @@ for(const [key,notes] of Object.entries(archive)){
   assert(item.id<0&&item.stamp==='archive'&&item.photos.length===0);
  }
 }
+// Require the public domain to open the same generation as the checked-in HTML.
+const {redirects,rewrites}=JSON.parse(await readFile('vercel.json','utf8'));
+const {site}=JSON.parse(await readFile('unicloud/site.json','utf8'));
+for(const [sources,file,stylesheet,entry] of [
+ [['/','/index.html'],'index.html','book.css','index.html'],
+ [['/studio','/studio.html'],'studio/studio.html','studio.css','studio.html']
+]){
+ const html=await readFile(file,'utf8');
+ const {version,matches}=entryVersion(html,stylesheet);
+ assert(matches(html));
+ assert(!matches(html.replace(stylesheet+'?v='+version,stylesheet+'?v=stale')));
+ for(const source of sources){
+  const [current,explicit]=redirects.filter(rule=>rule.source===source);
+  assert.deepEqual(current.missing,[{type:'query',key:'v'}]);
+  assert.equal(current.destination,site+entry+'?v='+version);
+  assert.equal(current.permanent,false);
+  assert.equal(explicit.destination,site+entry);
+  assert(!explicit.missing&&!explicit.has);
+ }
+}
+assert.equal(rewrites.find(rule=>rule.source==='/previous')?.destination,'/index.html');
 const tmp=await mkdtemp(join(tmpdir(),'project99-'));
 try{
  await build(tmp);

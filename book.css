@@ -581,21 +581,39 @@ dialog[open]::backdrop{animation:waiting .22s ease-out}
  dialog::backdrop{animation:none!important;transition:none!important}
  .yearFolder:is(:hover,:focus-visible,:active) .folderFace,.glass:is(a,button):hover,.row:hover{transform:none}
 }
-/* The light-weight finish avoids live backdrop sampling and keeps the rim. */
-[data-surface=lite] :is(.glass,.folderFace,#book:has(.years),dialog),[data-surface=lite] dialog::backdrop{
- -webkit-backdrop-filter:none!important;backdrop-filter:none!important
+/* Classic frosted glass (web-v1.0.0). Reuse native backdrop blur without
+   the clear mode's displacement maps, moving scenery or floating lights. */
+[data-surface=lite] .glass{
+ background-image:linear-gradient(135deg,#ffffff36,#e2efff0d 53%,#c5ecff22),none;
+ border-color:#f6fcff69;text-shadow:0 1px 6px #12345066;
+ box-shadow:inset 1px 1px 1px #ffffff70,inset -1px -1px 2px #e8fdff52,inset 0 0 9px #deefff1f,0 6px 20px -5px #05173144;
+ -webkit-backdrop-filter:blur(17px) saturate(155%);backdrop-filter:blur(17px) saturate(155%)
 }
-[data-surface=lite] :is(.glass,nav.glass,.glass.write,.glass.circle,.glass.tour,button.bubble){
- background:linear-gradient(158deg,#5e8199,#173d57 55%,#375c70)
+[data-surface=lite] #visitorAccount{background-color:#0e2f4940}
+[data-surface=lite] nav.glass{background-color:#0d345564}
+[data-surface=lite] .glass.write{background-color:#143d5b69}
+[data-surface=lite] .glass.enter{background-color:#e0f8ff1f}
+[data-surface=lite] .glass:after{background:radial-gradient(120px at var(--x,50%) var(--y,50%),#ffffff50,transparent)}
+[data-surface=lite] :is(.glass,.folderFace,#lens):before,[data-surface=lite] .folderFace:after{display:none}
+[data-surface=lite] #lens{background:#f9ffff}
+[data-surface=lite] nav.dragging #lens{background:#f9ffff;box-shadow:inset 1px 1px 2px white,0 4px 14px #091d3245}
+[data-surface=lite] #book,[data-surface=lite] dialog:not(.zoom,#musicRoom){
+ background:linear-gradient(115deg,#ffffffed,#f2faffdd),#f1fff538;
+ box-shadow:inset 1px 1px 1px white,0 22px 70px #021f362e
 }
-[data-surface=lite] #book:has(.years){background:linear-gradient(130deg,#11334c,#2b5a6c)}
-[data-surface=lite] .yearFolder .folderFace{background:linear-gradient(130deg,#589ca0,#17556a)}
-[data-surface=lite] .yearFolder:nth-child(2) .folderFace{background:linear-gradient(130deg,#668daf,#264975)}
-[data-surface=lite] .yearFolder:nth-child(3) .folderFace{background:linear-gradient(130deg,#8b83b8,#4a467a)}
-[data-surface=lite] :is(#book:not(:has(.years)),dialog:not(.zoom),#preferences){background:linear-gradient(140deg,#fff,#e6f1f5)}
-[data-surface=lite] dialog::backdrop{background:#071f32c9}
-[data-surface=lite] #view img{transform:none}
-[data-surface=lite] .glass:after{display:none}
+[data-surface=lite] dialog#preferences{background:linear-gradient(134deg,#f6fcffed,#edfaf5eb 68%,#def1f3ec)}
+[data-surface=lite] #book:has(.years){
+ background:linear-gradient(115deg,#092c4bd9,#164f6070 65%,#ffffff21);
+ box-shadow:inset 1px 1px 1px #fff7,0 22px 70px #021f362e;
+ -webkit-backdrop-filter:blur(20px) saturate(135%);backdrop-filter:blur(20px) saturate(135%)
+}
+[data-surface=lite] .folderFace{
+ box-shadow:inset 1px 1px 2px #fff8,0 -6px 24px #2a536627;
+ -webkit-backdrop-filter:blur(15px) saturate(130%);backdrop-filter:blur(15px) saturate(130%)
+}
+@media(hover:hover){
+ [data-surface=lite] .glass:is(.enter,.write,.circle,.tour):hover{box-shadow:0 10px 25px #0c324335,inset 0 1px 1px #ffffff80}
+}
 @media(forced-colors:active){
  .glass,#book,dialog:not(.zoom),#preferences,.folderFace{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
  .glass:is(a,button),nav.glass,.folderFace,#book:has(.years){background:#183d55}

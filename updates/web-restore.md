@@ -4,6 +4,7 @@
 
 | 网页版本 | 变更 | GitHub 备份 |
 | --- | --- | --- |
+| 1.1.1 | [轻量档恢复经典磨砂玻璃](2026-12-23-web-frost.md) | [web-v1.1.1](https://github.com/Foamfish01/Xinhua-Memories/releases/tag/web-v1.1.1) |
 | 1.1.0 | [液态玻璃与宋体界面](2026-12-23-web-glass.md) | [web-v1.1.0](https://github.com/Foamfish01/Xinhua-Memories/releases/tag/web-v1.1.0) |
 | 1.0.0 | 本次改版前的网页，含 2026 至 2028 届班级专区 | [web-v1.0.0](https://github.com/Foamfish01/Xinhua-Memories/releases/tag/web-v1.0.0) |
 

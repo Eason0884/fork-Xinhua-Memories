@@ -48,7 +48,7 @@ function present(notes,board,owner){
  for(const n of visible)if(n.parent)byId.get(n.parent)?.replies.push(card(n));
  return page;
 }
-// “随机选一条”只出现在回忆话题目录和话题页。
+// “随机回忆”只出现在回忆话题目录和话题页。
 // 不传 scope 时在全部话题（含食堂专题）里随机；传入 scope 时只在该话题里随机。
 // 回复、班级专区、照片墙和私密建模投稿都不参与；返回的字段只供弹窗显示。
 // 阅读版在 app.js 的 readArchive('random') 里使用同一规则，修改时请两边一起看。

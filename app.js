@@ -330,7 +330,7 @@ function directory(group){
     ${isClass?`<b>${b.name}</b>`:`<i>${id==='food'?'※':id.slice(1).padStart(2,'0')}</i>${b.name}`}
     <small></small>${icon('chev')}</a>`).join('');
  const search=`<label class="search">${icon('search')}<input type="search" aria-label="查找分区" placeholder="${isClass?'找班级':'搜索话题'}"></label>`;
- const tools=isClass?search:`<div class="directoryTools">${search}<button type="button" class="pale" data-act="random" aria-haspopup="dialog" title="随机选一条" aria-label="随机选一条">${icon('shuffle')}随机选一条</button></div>`;
+ const tools=isClass?search:`<div class="directoryTools">${search}<button type="button" class="pale" data-act="random" aria-haspopup="dialog" title="随机回忆" aria-label="随机回忆">${icon('shuffle')}随机回忆</button></div>`;
  book.innerHTML=`${isClass?`<a class="back" href="#classes">${icon('arrow')} 班级专区</a>`:''}<div class="line"><div><h2>${heading}</h2><p class="sub">${isClass?heading+'，回自己的班里坐坐。':'18 个话题和 1 个食堂专题，来自 2026 届新华同学的接龙。'}</p></div>
  ${tools}</div>
  <div class="directory ${isClass?'classes':''}">${rows}</div><p class="sub" id="none" hidden>没找到匹配的${isClass?'班级':'话题'}，换个词试试。</p>`;
@@ -379,7 +379,7 @@ async function openRandom(button){
   }else{
    // 等待期间如果用户已经打开了其他弹窗，就不要把它覆盖掉。
    if(document.querySelector('dialog[open]'))return;
-   popup('随机选一条', `<div class="randomMemory" id="randomMemory">${randomMemoryBody(memory)}</div>
+   popup('随机回忆', `<div class="randomMemory" id="randomMemory">${randomMemoryBody(memory)}</div>
    <div class="actions randomActions"><button type="button" class="pale" data-act="randomJump">查看原评论</button><button type="button" class="main" data-act="random">${icon('shuffle')}再选一条</button></div>`);
   }
  }catch(error){
@@ -402,7 +402,7 @@ function syncBackTop(){
 function thread(){
  const {name,hint,year}=boards[route];
  const write=`<button class="main" data-act="writeHere">${icon('pen')}${published?'写草稿':'写回忆'}</button>`;
- const random=year?'':`<button class="randomInline" data-act="random" aria-haspopup="dialog" title="随机选一条" aria-label="随机选一条">${icon('shuffle')}随机选一条</button>`;
+ const random=year?'':`<button class="randomInline" data-act="random" aria-haspopup="dialog" title="随机回忆" aria-label="随机回忆">${icon('shuffle')}随机回忆</button>`;
  const backTop=year?'':`<button type="button" id="backToTop" class="glass circle" data-act="backToTop" aria-label="回到顶端" title="回到顶端" hidden>${icon('arrowUp')}</button>`;
  book.innerHTML=`<div class="threadTop"><a href="#${year||'topics'}" class="back">${icon('arrow')} ${pages[year||'topics']}</a>
  <div class="threadActions">${random}

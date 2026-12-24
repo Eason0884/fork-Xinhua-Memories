@@ -46,7 +46,7 @@ try{
  assert.match(html,/id="openLive"/);
  assert.match(html,/id="shuffle"/);
  assert.match(html,/id="arrowUp"/);
- assert.doesNotMatch(html,/随机选一条/);
+ assert.doesNotMatch(html,/随机选一条|随机回忆/);
  const cover=html.split('<div class="coverLinks">')[1].split('</div>')[0];
  assert.match(cover,/href="#topics".*翻开回忆录[\s\S]*class="enter glass repoLink" href="https:\/\/github\.com\/Foamfish01\/Xinhua-Memories" target="_blank" rel="noopener noreferrer"/);
  assert.match(cover,/aria-label="[^"]*GitHub[^"]*"/);
@@ -60,6 +60,7 @@ try{
  assert.match(app,/class="directoryTools"/);
  assert.match(app,/class="randomInline"/);
  assert.match(app,/data-act="random"/);
+ assert.match(app,/随机回忆/);
  assert.match(app,/data-act="randomJump"/);
  assert.match(app,/id="backToTop"/);
  assert.match(app,/data-act="backToTop"/);

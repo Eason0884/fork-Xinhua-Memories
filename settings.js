@@ -6,15 +6,19 @@
  const size=byId('readSize'),compact=matchMedia('(max-width:760px)');
  const choices=[...panel.querySelectorAll('[data-density]')];
  const finishes=[...panel.querySelectorAll('[data-glass]')];
+ const themes=[...panel.querySelectorAll('[data-theme]')];
  const solid=matchMedia('(prefers-reduced-transparency: reduce)');
+ const dark=matchMedia('(prefers-color-scheme: dark)');
+ const themeColor=document.querySelector('meta[name="theme-color"]');
  const rimControl=byId('rimStrength'),rimValue=byId('rimValue');
  const defaultRim=Number(rimControl?.defaultValue??30);
- let font=null,density='medium',glass='auto',rim=defaultRim;
+ let font=null,density='medium',glass='auto',rim=defaultRim,theme='system';
  try{
   const stored=JSON.parse(localStorage.getItem(key));
   if(Number.isInteger(stored?.font)&&stored.font>=+size.min&&stored.font<=+size.max)font=stored.font;
   if(choices.some(b=>b.dataset.density===stored?.density))density=stored.density;
   if(finishes.some(b=>b.dataset.glass===stored?.glass))glass=stored.glass;
+  if(['system','light','dark'].includes(stored?.theme))theme=stored.theme;
   if(Number.isInteger(stored?.rim)&&stored.rim>=0&&stored.rim<=100)rim=stored.rim;
  }catch{}
  function applyGlass(){
@@ -27,6 +31,13 @@
   });
  }
  solid.addEventListener?.('change',applyGlass);
+ function applyTheme(){
+  const night=theme==='dark'||(theme==='system'&&dark.matches);
+  root.dataset.theme=night?'dark':'light';
+  if(themeColor)themeColor.content=night?'#0c1a27':'#14374f';
+  for(const b of themes)b.setAttribute('aria-pressed',String(b.dataset.theme===theme));
+ }
+ dark.addEventListener?.('change',applyTheme);
  function paintRim(){
   if(!rimControl)return; // Earlier cached HTML has no rim control.
   root.style.setProperty('--rim-strength',String(rim/100));
@@ -35,7 +46,7 @@
   rimValue.value=rim+'%';
  }
  function persist(){
-  try{localStorage.setItem(key,JSON.stringify({font,density,glass,rim}))}
+  try{localStorage.setItem(key,JSON.stringify({font,density,glass,rim,theme}))}
   catch{byId('prefsStatus').textContent='仅本次打开有效'}
  }
  function apply(save=false){
@@ -49,6 +60,7 @@
   for(const b of choices)b.setAttribute('aria-pressed',String(b.dataset.density===density));
   for(const b of finishes)b.setAttribute('aria-pressed',String(b.dataset.glass===glass));
   applyGlass();
+  applyTheme();
   paintRim();
   if(save)persist();
  }
@@ -62,7 +74,8 @@
  byId('larger').onclick=()=>{size.stepUp();size.oninput()};
  for(const b of choices)b.onclick=()=>{density=b.dataset.density;apply(true)};
  for(const b of finishes)b.onclick=()=>{glass=b.dataset.glass;apply(true)};
- byId('resetReading').onclick=()=>{font=null;density='medium';glass='auto';rim=defaultRim;apply(true)};
+ for(const b of themes)b.onclick=()=>{theme=b.dataset.theme;applyTheme();persist()};
+ byId('resetReading').onclick=()=>{font=null;density='medium';glass='auto';rim=defaultRim;theme='system';apply(true)};
  compact.addEventListener('change',()=>apply());
  apply();
 
@@ -74,7 +87,7 @@
   trigger.setAttribute('aria-busy','true');
   const link=document.createElement('link');
   link.rel='stylesheet';
-  link.href='./music.css?v=1223a';
+  link.href='./music.css?v=1223b';
   const styles=new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=reject});
   document.head.append(link);
   try{

@@ -7,10 +7,10 @@
 <title>Project99</title>
 <link rel="icon" href="./plane.svg">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./cover.woff2?v=1223a">
-<link rel="stylesheet" href="./book.css?v=1223d">
+<link rel="stylesheet" href="./book.css?v=1223e">
 <script defer src="./network.js?v=1222g"></script>
 <script defer src="./app.js?v=1223e"></script>
-<script defer src="./settings.js?v=1223c"></script>
+<script defer src="./settings.js?v=1223d"></script>
 <script defer src="./site-design.js?v=1222v"></script>
 </head>
 <body>
@@ -114,6 +114,14 @@ SOFTWARE.
    <button data-density="tight">紧凑</button>
    <button data-density="medium">适中</button>
    <button data-density="loose">宽松</button>
+  </div>
+ </div>
+ <div class="prefRow themeRow">
+  <span id="themeLabel">夜读模式</span>
+  <div class="density" role="group" aria-labelledby="themeLabel">
+   <button type="button" data-theme="system" aria-pressed="true">跟随系统</button>
+   <button type="button" data-theme="light" aria-pressed="false">浅色</button>
+   <button type="button" data-theme="dark" aria-pressed="false">夜读</button>
   </div>
  </div>
  <div class="prefRow">

@@ -102,13 +102,20 @@ console.log('PASS cover budget, deduplicated reads, expiry, privacy exclusions a
  for(const initial of [undefined,-1,101,'50',0,22,100]){
   const vars={},writes=[],controls={rimStrength:{defaultValue,setAttribute(){}},readSize:{min:13,max:23}};
   const byId=id=>controls[id]??={};
-  const options=(name,list)=>list.map(value=>({dataset:{[name]:value},setAttribute(){}}));
-  controls.preferences={querySelectorAll:selector=>selector==='[data-glass]'?options('glass',['auto','clear','lite']):options('density',['tight','medium','loose'])};
+  const options=(name,list)=>list.map(value=>({dataset:{[name]:value},setAttribute(key,value){this[key]=value}}));
+  const buttons={
+   '[data-glass]':options('glass',['auto','clear','lite']),
+   '[data-density]':options('density',['tight','medium','loose']),
+   '[data-theme]':options('theme',['system','light','dark']),
+  };
+  controls.preferences={querySelectorAll:selector=>buttons[selector]};
   const previous={font:18,density:'tight',glass:'lite',rim:initial};
-  const document={getElementById:byId,documentElement:{dataset:{},style:{setProperty:(k,v)=>vars[k]=v}}};
+  const storedTheme=new Map([[0,'light'],[22,'dark'],[100,'system'],[-1,'bad']]).get(initial);
+  const dark={matches:true,addEventListener(type,listener){this.change=listener}};
+  const document={getElementById:byId,querySelector:()=>null,documentElement:{dataset:{},style:{setProperty:(k,v)=>vars[k]=v}}};
   runInNewContext(settings.slice(0,settings.indexOf(' let opening=false'))+'})();',{
-   document,matchMedia:()=>({matches:true,addEventListener(){}}),ambient(){},
-   localStorage:{getItem:()=>JSON.stringify(previous),setItem:(key,val)=>writes.push(JSON.parse(val))}
+   document,matchMedia:query=>query.includes('color-scheme')?dark:{matches:true,addEventListener(){}},ambient(){},
+   localStorage:{getItem:()=>JSON.stringify({...previous,theme:storedTheme}),setItem:(key,val)=>writes.push(JSON.parse(val))}
   });
   assert.equal(controls.rimValue.value,([0,22,100].includes(initial)?initial:30)+'%');
   controls.rimStrength.valueAsNumber=44;
@@ -117,9 +124,29 @@ console.log('PASS cover budget, deduplicated reads, expiry, privacy exclusions a
   assert.equal(controls.rimValue.value,'44%');
   assert.equal(writes.length,0);
   controls.rimStrength.onchange();
-  assert.deepEqual(writes,[{...previous,rim:44}]);
+  const theme=storedTheme==='light'||storedTheme==='dark'?storedTheme:'system';
+  assert.deepEqual(writes,[{...previous,rim:44,theme}]);
+  const dataset=document.documentElement.dataset;
+  assert.equal(dataset.theme,theme==='light'?'light':'dark');
+  dark.matches=false;
+  dark.change();
+  assert.equal(dataset.theme,theme==='dark'?'dark':'light');
+  assert.equal(writes.length,1);
+  const [system,light,night]=buttons['[data-theme]'];
+  night.onclick();
+  assert.equal(dataset.theme,'dark');
+  assert.equal(writes.at(-1).theme,'dark');
+  assert.equal(night['aria-pressed'],'true');
+  light.onclick();
+  dark.matches=true;
+  dark.change();
+  assert.equal(dataset.theme,'light');
+  assert.equal(light['aria-pressed'],'true');
   controls.resetReading.onclick();
   assert.equal(writes.at(-1).rim,30);
+  assert.equal(writes.at(-1).theme,'system');
+  assert.equal(dataset.theme,'dark');
+  assert.equal(system['aria-pressed'],'true');
  }
- console.log('PASS rim preview, validation, storage, old settings and reset');
+ console.log('PASS reading settings preview, system appearance, overrides, storage and reset');
 }

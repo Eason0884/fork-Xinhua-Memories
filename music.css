@@ -139,3 +139,20 @@
  #songSeek::-webkit-slider-thumb{appearance:auto}
  #musicRoom[open].spinning .songRow[aria-current=true] .songNumber{height:auto;color:ButtonText;clip-path:none;animation:none}
 }
+@media(forced-colors:none){
+ [data-theme=dark] #musicRoom{
+  --accent:var(--teal);--frost:var(--muted);--hair:var(--line);
+  --pearl:linear-gradient(145deg,#ceeaff19,transparent),var(--night-control);
+  --rim:var(--night-rim);
+  background:var(--night-panel);border-color:#a9d1e04d;
+  box-shadow:var(--night-rim),0 25px 80px #02091466
+ }
+ [data-theme=dark] #musicRoom :is(#leaveMusic,#localSong,#prevSong,#nextSong){border-color:var(--line)}
+ [data-theme=dark] #musicRoom .songRow[aria-current=true]:before{
+  background:#294b57;box-shadow:var(--night-rim)
+ }
+ [data-theme=dark] #musicRoom .transport button[aria-pressed=true]{background-color:#294b57}
+}
+@media(hover:hover) and (forced-colors:none){
+ [data-theme=dark] #musicRoom .songRow:not([aria-current=true]):hover{background-color:#294654}
+}
